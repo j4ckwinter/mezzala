@@ -73,28 +73,29 @@ class WageGuide:
     domestic: list[tuple[int, int]]
     similar_clubs: list[tuple[int, int]]
     peers: PeerMedians
-    going_rates: dict[tuple[int, int, int], GoingRate | None] = field(
-        default_factory=dict[tuple[int, int, int], GoingRate | None]
-    )
+    rates_by_ability: dict[int, GoingRate | None] = field(default_factory=dict[int, GoingRate | None])
 
     def going_rate(self, player: Player) -> GoingRate | None:
-        key = (player.current_ability, player.age, player.potential_ability)
-        if key not in self.going_rates:
-            self.going_rates[key] = self.find_going_rate(player)
-        return self.going_rates[key]
+        ability = player.current_ability
+        if ability not in self.rates_by_ability:
+            self.rates_by_ability[ability] = self.rate_at_clubs_like_yours(ability)
+        found = self.rates_by_ability[ability]
+        if found is not None:
+            return found
+        estimate = self.peers.of(player)
+        return None if estimate is None else GoingRate(round(estimate), GoingRateSource.WORLDWIDE)
 
-    def find_going_rate(self, player: Player) -> GoingRate | None:
+    def rate_at_clubs_like_yours(self, ability: int) -> GoingRate | None:
         searches = (
             (self.domestic, GOING_RATE_ABILITY_BAND, GoingRateSource.DOMESTIC),
             (self.domestic, WIDER_GOING_RATE_ABILITY_BAND, GoingRateSource.DOMESTIC),
             (self.similar_clubs, GOING_RATE_ABILITY_BAND, GoingRateSource.SIMILAR_CLUBS),
         )
         for wages, band, source in searches:
-            nearby = [wage for ability, wage in wages if abs(ability - player.current_ability) <= band]
+            nearby = [wage for other, wage in wages if abs(other - ability) <= band]
             if len(nearby) >= MIN_GOING_RATE_PLAYERS:
                 return GoingRate(round(median(nearby)), source)
-        estimate = self.peers.of(player)
-        return None if estimate is None else GoingRate(round(estimate), GoingRateSource.WORLDWIDE)
+        return None
 
     def asked_from_pay(self, player: Player) -> WageEstimate | None:
         if player.is_free_agent:
