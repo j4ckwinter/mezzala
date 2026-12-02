@@ -61,6 +61,8 @@ def profile_filters(search: PlayerSearch) -> list[Filter]:
     found: list[Filter] = []
     if (group := search.position) is not None:
         found.append(Filter("position", lambda p: plays_there(p, group, search.natural_only)))
+    if (second := search.natural_or_accomplished_at) is not None:
+        found.append(Filter("natural_or_accomplished_at", lambda p: covers(p, second)))
     if search.min_age is not None:
         found.append(Filter("min_age", lambda p: at_least(p.age, search.min_age)))
     if search.max_age is not None:

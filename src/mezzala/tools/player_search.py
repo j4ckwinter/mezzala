@@ -42,6 +42,7 @@ class PlayerSearch:
     scope: SearchScope
     position: PositionGroup | None
     natural_only: bool
+    natural_or_accomplished_at: PositionGroup | None
     min_age: int | None
     max_age: int | None
     min_ca: int | None

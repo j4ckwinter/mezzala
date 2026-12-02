@@ -71,6 +71,8 @@ overpaid" ranks wages against similar players.
 Who: scope "elsewhere" (default) searches other clubs and free agents, "own" your club, "everyone" the
 whole save. position matches players natural or accomplished there (FM rating
 {ACCOMPLISHED_POSITION_RATING} or more); natural_only keeps naturals ({NATURAL_POSITION_RATING} or more).
+natural_or_accomplished_at adds a second position he must also cover, natural or accomplished, for utility
+players such as a right back who can cover centre back.
 nationality matches a first or second nationality, such as "Republic of Ireland"; work_permit_free keeps
 British and Irish players, who need no UK work permit. free_agents_only and clubs_only keep or leave out
 players without a club.

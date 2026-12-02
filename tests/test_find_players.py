@@ -311,3 +311,13 @@ def test_role_fit_needs_a_role_and_a_role_mezzala_knows(mezzala):
     app = mezzala(snapshot(eleven()))
     assert "needs a role" in app.call("find_players", sort_by="role fit").text
     assert "is not a role mezzala knows" in app.call("find_players", role="luxury player").text
+
+
+def test_a_second_position_keeps_utility_players_who_also_cover_it(mezzala):
+    squad = [
+        player("Right Back Only", positions=("dr",)),
+        player("Right Back And Centre Back", positions=("dr", "dc")),
+        player("Centre Back Only", positions=("dc",)),
+    ]
+    found = names(mezzala(snapshot(squad)), position="right back", natural_or_accomplished_at="centre back")
+    assert found == ["Right Back And Centre Back"]
