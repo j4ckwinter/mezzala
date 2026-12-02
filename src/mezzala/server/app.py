@@ -8,12 +8,14 @@ from pydantic import Field
 from mezzala.core.bids import Listing
 from mezzala.core.budget import record_end, snapshot_at_record
 from mezzala.core.formations import Formation
-from mezzala.core.players import Snapshot
-from mezzala.core.rejections import without_rejected
+from mezzala.core.money import format_weekly_wage
+from mezzala.core.players import RejectedPlayer, RejectionReason, Snapshot
+from mezzala.core.rejections import WAGE_REJECTIONS_BEFORE_TIGHTENING, joined_club, tightened_wage_cap, without_rejected
 from mezzala.core.roles import UnknownRole, find_role
 from mezzala.core.slots import BadSlot, parse_slot
 from mezzala.core.squad import belongs_to_club, is_outside_club, owned_players, plays_for_club
 from mezzala.core.view import View
+from mezzala.core.wages import top_wage
 from mezzala.save.career import Career, Current
 from mezzala.save.rejections import RejectionStore
 from mezzala.save.watchlist import WatchlistStore
@@ -33,6 +35,7 @@ from mezzala.server.parameters import (
     PerformanceScopeChoice,
     PerformanceSortChoice,
     PositionChoice,
+    RejectionReasonChoice,
     ScopeChoice,
     SearchScopeChoice,
     SideChoice,
@@ -121,14 +124,33 @@ from mezzala.tools.what_changed import what_changed
 def create_server(
     career: Career, watched: WatchlistStore, rejections: RejectionStore, view: View = View.FULL
 ) -> MCPServer:
+    def live_rejections(current: Current) -> tuple[list[RejectedPlayer], list[RejectedPlayer]]:
+        entries = rejections.entries(current.career)
+        joined = joined_club(entries, current.snapshot)
+        for entry in joined:
+            rejections.remove(current.career, entry.uid)
+        return [entry for entry in entries if entry not in joined], joined
+
     def recruitable(current: Current) -> Snapshot:
-        return without_rejected(current.snapshot, rejections.entries(current.career))
+        return without_rejected(current.snapshot, live_rejections(current)[0])
 
     def rejected_now(current: Current) -> RejectedList:
-        entries = rejections.entries(current.career)
+        entries, joined = live_rejections(current)
         days = {entry.added_on for entry in entries if entry.added_on < current.snapshot.game_date}
         then = {day: found for day in days if (found := career.baseline(current, day)) is not None}
-        return rejected_list(entries, current.snapshot, then)
+        return rejected_list(entries, current.snapshot, then, joined)
+
+    def wage_cap(current: Current, asked: float | None) -> tuple[int | None, list[str]]:
+        if asked is not None:
+            return optional_stored(asked), []
+        cap = tightened_wage_cap(live_rejections(current)[0], top_wage(current.snapshot))
+        if cap is None:
+            return None, []
+        return cap, [
+            f"At least {WAGE_REJECTIONS_BEFORE_TIGHTENING} players on your rejected list turned you down over wages, "
+            f"so this search keeps players expected to ask at most {format_weekly_wage(cap)}, your top earner's "
+            "wage; pass max_expected_wage to change it."
+        ]
 
     server = MCPServer("mezzala", instructions=instructions_for(view))
 
@@ -192,6 +214,7 @@ def create_server(
             chosen_role = find_role(role) if role is not None else None
         except UnknownRole as error:
             raise ToolError(str(error)) from error
+        expected_wage_cap, notes = wage_cap(current, max_expected_wage)
         search = PlayerSearch(
             scope=scope,
             position=position,
@@ -204,7 +227,7 @@ def create_server(
             min_pa=min_pa,
             max_fee=optional_stored(max_fee),
             max_wage=optional_stored(max_wage),
-            max_expected_wage=optional_stored(max_expected_wage),
+            max_expected_wage=expected_wage_cap,
             free_agents_only=free_agents_only,
             clubs_only=clubs_only,
             contract_ending_within_months=contract_ending_within_months,
@@ -227,7 +250,7 @@ def create_server(
             role=chosen_role,
             side=side,
         )
-        return FoundPlayersReport(save_context(current), find_players(recruitable(current), search, view))
+        return FoundPlayersReport(save_context(current, notes), find_players(recruitable(current), search, view))
 
     @server.tool(name="shortlist")
     def shortlist_tool(
@@ -625,9 +648,13 @@ def create_server(
         )
 
     @server.tool(name="reject_player")
-    def reject_player_tool(player: str, club: ClubChoice = None, note: str = "") -> RejectedReport:
+    def reject_player_tool(
+        player: str, club: ClubChoice = None, reason: RejectionReasonChoice = RejectionReason.OTHER, note: str = ""
+    ) -> RejectedReport:
         """Mark a player as rejected, for example one who refused to talk, so find_players, shortlist,
-        find_replacement, contract_watch, risers, performance and relegated_clubs stop suggesting him."""
+        find_replacement, contract_watch, risers, performance and relegated_clubs stop suggesting him. reason says
+        why the deal failed, so the list can tell "never again" (he won't move) from "try again next window" (the
+        fee or loan terms); after several "wage too high" rejections, find_players keeps to your wage structure."""
         current = read_current(career)
         found = target_player(current.snapshot, player, club, guess=False)
         target = found.player
@@ -635,7 +662,7 @@ def create_server(
             raise ToolError(
                 f"{target.name} plays for {current.snapshot.club_name}; only other clubs' players can be rejected."
             )
-        rejections.add(current.career, rejected_record(target, current.snapshot, note))
+        rejections.add(current.career, rejected_record(target, current.snapshot, note, reason))
         return RejectedReport(save_context(current, found.notes), rejected_now(current))
 
     @server.tool(name="unreject_player")

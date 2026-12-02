@@ -65,7 +65,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | How a player is shown in answers | `src/mezzala/core/summary.py` |
 | How ability is shown: CA and PA as numbers, or as stars in spoiler-free mode | `src/mezzala/core/view.py` |
 | Finding a player by name, and which of several players with the same name is the likeliest | `src/mezzala/core/lookup.py` |
-| Which players recruitment answers leave out because they were rejected, and when one is worth another try | `src/mezzala/core/rejections.py` |
+| Which players recruitment answers leave out because they were rejected, what each rejection reason means for trying again, when one is worth another try, when a rejection clears itself (he joined you), and when wage rejections tighten searches | `src/mezzala/core/rejections.py` |
 | Each tool's rules | `src/mezzala/tools/`, one module per tool |
 | What a player search (find_players) asks for, and the measures it ranks and filters by | `src/mezzala/tools/player_search.py` |
 | Which filters a player search applies, each named for its parameter | `src/mezzala/tools/player_filters.py` |

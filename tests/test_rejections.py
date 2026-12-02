@@ -17,8 +17,9 @@ def test_a_rejected_player_stops_coming_back_in_searches(mezzala):
     app = mezzala(save())
     result = app.result("reject_player", player="Refuser", note="refused to talk")
     assert result["players"] == [
-        {"name": "Refuser", "note": "refused to talk", "rejected_on": "2026-06-29", "worth_another_try": []}
-    ]
+        {"name": "Refuser", "reason": "other", "note": "refused to talk", "rejected_on": "2026-06-29",
+         "outlook": "depends on the note", "worth_another_try": []}
+    ]  # fmt: skip
     assert names(app) == {"Willing"}
     candidates = app.result("find_replacement", player="Starter 6")["candidates"]
     assert "Refuser" not in {candidate["player"]["name"] for candidate in candidates}
@@ -157,3 +158,94 @@ def test_a_loan_move_is_not_a_reason_to_try_again(mezzala):
     refuser = next(p for p in first.players if p.name == "Refuser")
     app.play_to(later(first, refuser, club_uid=5, club_name="Club 5", on_loan=True, loan_parent_club_uid=2))
     assert app.result("rejected_players")["players"][0]["worth_another_try"] == []
+
+
+def test_a_rejection_keeps_its_reason_and_says_whether_to_try_again(mezzala):
+    app = mezzala(save())
+    entry = app.result("reject_player", player="Refuser", reason="won't move")["players"][0]
+    assert (entry["reason"], entry["outlook"]) == (
+        "won't move",
+        "never again, unless something changes (worth_another_try says what has)",
+    )
+
+
+def test_a_deal_stopped_by_the_fee_is_worth_another_try_next_window(mezzala):
+    first = save()
+    app = mezzala(first)
+    app.call("reject_player", player="Refuser", reason="fee too high")
+    refuser = next(p for p in first.players if p.name == "Refuser")
+    app.play_to(later(first, refuser))
+    entry = app.result("rejected_players")["players"][0]
+    assert entry["outlook"] == "try again next window"
+    assert entry["worth_another_try"] == [
+        "a new transfer window has probably opened since the fee too high stopped the deal"
+    ]
+
+
+def test_a_wage_rejection_is_worth_another_try_once_the_wage_budget_rises(mezzala):
+    first = save()
+    app = mezzala(first)
+    app.call("reject_player", player="Refuser", reason="wage too high")
+    refuser = next(p for p in first.players if p.name == "Refuser")
+    richer = later(first, refuser)
+    app.play_to(replace(richer, budget=replace(richer.budget, wage_budget_weekly=70_000)))
+    assert app.result("rejected_players")["players"][0]["worth_another_try"] == [
+        "your wage budget has risen from £60,000 p/w to £70,000 p/w"
+    ]
+
+
+def test_a_rejected_player_who_joins_you_comes_off_the_list(mezzala):
+    first = save()
+    app = mezzala(first)
+    app.call("reject_player", player="Refuser", reason="loan terms")
+    refuser = next(p for p in first.players if p.name == "Refuser")
+    app.play_to(later(first, refuser, club_uid=1, club_name="Paisley", on_loan=True, loan_parent_club_uid=2))
+    result = app.result("rejected_players")
+    assert result["players"] == []
+    assert result["taken_off"] == ["Refuser has joined Paisley, so he is off the list"]
+    assert app.another_server().result("rejected_players")["players"] == []
+
+
+def wage_refusers():
+    refusers = [player(f"Greedy {n}", positions=("mc",), wage=9_000) for n in range(3)]
+    return snapshot([*eleven(wage=3_000), *refusers, player("Modest", positions=("mc",), wage=2_000),
+                     player("Pricey", positions=("mc",), wage=4_000)])  # fmt: skip
+
+
+def test_three_wage_rejections_keep_searches_within_your_wage_structure(mezzala):
+    app = mezzala(wage_refusers())
+    for n in range(3):
+        app.call("reject_player", player=f"Greedy {n}", reason="wage too high")
+    outcome = app.call("find_players", position="central midfield")
+    assert [f["player"]["name"] for f in outcome.data["result"]["players"]] == ["Modest"]
+    assert outcome.data["context"]["notes"][0].startswith(
+        "At least 3 players on your rejected list turned you down over wages, so this search keeps players expected "
+        "to ask at most £3,000 p/w"
+    )
+    asked = names(app, position="central midfield", max_expected_wage=10_000)
+    assert asked == {"Modest", "Pricey"}
+
+
+def test_two_wage_rejections_do_not_tighten_the_search(mezzala):
+    app = mezzala(wage_refusers())
+    for n in range(2):
+        app.call("reject_player", player=f"Greedy {n}", reason="wage too high")
+    assert names(app, position="central midfield") == {"Greedy 2", "Modest", "Pricey"}
+
+
+def test_a_rejected_list_from_before_reasons_were_kept_still_loads(tmp_path):
+    import sqlite3
+
+    from mezzala.save.rejections import RejectionStore
+
+    database = tmp_path / "old.db"
+    old = sqlite3.connect(database)
+    old.execute(
+        "CREATE TABLE rejected (career TEXT NOT NULL, uid INTEGER NOT NULL, birth_date TEXT, name TEXT NOT NULL, "
+        "added_on TEXT NOT NULL, note TEXT NOT NULL, PRIMARY KEY (career, uid))"
+    )
+    old.execute("INSERT INTO rejected VALUES ('career', 7, NULL, 'Old Refuser', '2026-06-29', '')")
+    old.commit()
+    old.close()
+    entry = RejectionStore(database).entries("career")[0]
+    assert (entry.name, entry.reason.value) == ("Old Refuser", "other")

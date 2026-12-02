@@ -240,6 +240,14 @@ class WatchedPlayer:
     note: str
 
 
+class RejectionReason(StrEnum):
+    WAGE = "wage too high"
+    WONT_MOVE = "won't move"
+    FEE = "fee too high"
+    LOAN_TERMS = "loan terms"
+    OTHER = "other"
+
+
 @dataclass(frozen=True)
 class RejectedPlayer:
     uid: int
@@ -247,6 +255,7 @@ class RejectedPlayer:
     name: str
     added_on: date
     note: str
+    reason: RejectionReason = RejectionReason.OTHER
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ from mezzala.core.bids import Listing
 from mezzala.core.formations import DEFAULT_FORMATION, Formation, Shape, places_text, saved_shape, shape_for
 from mezzala.core.lookup import AmbiguousPlayer, FoundPlayer, PlayerNotFound, find_player
 from mezzala.core.money import stored_from_pounds
-from mezzala.core.players import Snapshot
+from mezzala.core.players import RejectionReason, Snapshot
 from mezzala.core.positions import PositionGroup
 from mezzala.core.roles import Side
 from mezzala.core.view import View, shows_hidden_information
@@ -98,6 +98,7 @@ CheckScopeChoice = Annotated[CheckScope, Field(description=one_of(CheckScope))]
 SideChoice = Annotated[Side | None, Field(description=one_of(Side))]
 PerformanceScopeChoice = Annotated[PerformanceScope, Field(description=one_of(PerformanceScope))]
 PerformanceSortChoice = Annotated[PerformanceSort, Field(description=one_of(PerformanceSort))]
+RejectionReasonChoice = Annotated[RejectionReason, Field(description=one_of(RejectionReason))]
 ListingChoice = Annotated[
     Listing,
     Field(description=f"What FM shows about his availability; the save does not record it. {one_of(Listing)}"),
