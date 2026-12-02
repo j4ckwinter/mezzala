@@ -105,3 +105,14 @@ def test_club_finances_survive_a_restart(mezzala):
     app = mezzala(save)
     app.call("snapshot")
     assert run(app.another_server())["instalments"].startswith("realistic")
+
+
+def test_contract_watch_and_the_recruitment_plan_warn_of_development_compensation(mezzala):
+    squad = [p for p in eleven() if p.position_ratings["stc"] != 20]
+    squad.append(player("English Kid", positions=("stc",), age=21, ca=120, club_country="England",
+                        contract_end=date(2026, 12, 15), club_nation_id=999))  # fmt: skip
+    app = mezzala(snapshot(squad))
+    watched = app.result("contract_watch")["pre_contract_targets"][0]["warnings"]
+    plans = {plan["position"]: plan for plan in app.result("recruitment_plan")["positions"]}
+    for warnings in (watched, plans["striker"]["pick"]["warnings"]):
+        assert any(warning.startswith("he is under 24 and leaving Club 2") for warning in warnings)

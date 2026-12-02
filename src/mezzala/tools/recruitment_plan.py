@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from mezzala.core.bids import development_compensation
 from mezzala.core.formations import Shape
 from mezzala.core.lineup import Bar, level_in, weakest_starters
 from mezzala.core.metrics import league_levels
@@ -73,7 +74,12 @@ def refusal_reasons(player: Player, pull: Pull) -> list[str]:
 
 def option(candidate: Candidate, snapshot: Snapshot, wages: WageGuide, pull: Pull, view: View) -> Option:
     player = candidate.player
-    warnings = signing_warnings(player, snapshot, candidate.route) + refusal_reasons(player, pull)
+    compensation = development_compensation(player, candidate.route)
+    warnings = [
+        *signing_warnings(player, snapshot, candidate.route),
+        *refusal_reasons(player, pull),
+        *([compensation] if compensation else []),
+    ]
     return Option(
         summarize(player, view),
         candidate.route.value,

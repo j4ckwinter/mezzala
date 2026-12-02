@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from mezzala.core.bids import development_compensation
 from mezzala.core.formations import Shape
 from mezzala.core.lineup import Bar, describe_bar, level_in, weakest_starters
 from mezzala.core.players import Player, Snapshot
@@ -78,6 +79,11 @@ def best_improvement(
     return group, improves_on
 
 
+def compensation_owed(player: Player, route: Route) -> list[str]:
+    owed = development_compensation(player, route)
+    return [] if owed is None else [owed]
+
+
 def target(
     player: Player,
     snapshot: Snapshot,
@@ -97,7 +103,9 @@ def target(
         improves_on,
         why,
         describe_wage(wages.expected(player)),
-        with_wage_warning(signing_warnings(player, snapshot, route), player, wages),
+        with_wage_warning(
+            [*signing_warnings(player, snapshot, route), *compensation_owed(player, route)], player, wages
+        ),
     )
 
 
