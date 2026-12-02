@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from mezzala.core.metrics import league_levels
-from mezzala.core.money import format_money
+from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, covers, primary_group
 from mezzala.core.profile import profile_similarity, strongest_attributes
@@ -9,7 +9,7 @@ from mezzala.core.reach import within_reach
 from mezzala.core.squad import is_outside_club, leaves_within
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import View, ability_text, potential_text, rating
-from mezzala.core.wages import describe_wage, wage_guide
+from mezzala.core.wages import amount, describe_wage, top_wage, wage_guide
 from mezzala.core.willingness import Pull, pull_of, willingness
 
 ABILITY_SHORTFALL_ALLOWED = 5
@@ -28,6 +28,7 @@ class Limits:
     max_age: int | None
     max_wage: int | None
     within_reach: bool
+    on_our_wages: bool = False
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,7 @@ class Replacements:
     target: PlayerSummary
     position: str
     max_fee: str
+    max_expected_wage: str
     candidates: list[Candidate]
 
 
@@ -104,8 +106,11 @@ def find_replacements(
     ranked: list[Candidate] = []
     wages = wage_guide(snapshot)
     pull = pull_of(snapshot, league_levels(snapshot.players))
+    wage_cap = top_wage(snapshot) if limits.on_our_wages else None
     for candidate in snapshot.players:
         if candidate.uid == target.uid or not is_outside_club(candidate, snapshot.club_uid):
+            continue
+        if wage_cap is not None and (asked := amount(wages.expected(candidate))) is not None and asked > wage_cap:
             continue
         if not covers(candidate, position):
             continue
@@ -121,4 +126,5 @@ def find_replacements(
         )  # fmt: skip
     ranked.sort(key=lambda candidate: candidate.score, reverse=True)
     fee_cap = "no limit" if limits.max_fee is None else format_money(limits.max_fee)
-    return Replacements(summarize(target, view), position.value, fee_cap, ranked[:limit])
+    wage_limit = "no limit" if wage_cap is None else f"{format_weekly_wage(wage_cap)} (your top earner's wage)"
+    return Replacements(summarize(target, view), position.value, fee_cap, wage_limit, ranked[:limit])

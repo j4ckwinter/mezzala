@@ -5,7 +5,8 @@ DESTROYER = {"tackling": 18, "heading": 17, "strength": 16, "passing": 5, "visio
 
 
 def names(app, **arguments):
-    return [candidate["player"]["name"] for candidate in app.result("find_replacement", **arguments)["candidates"]]
+    found = app.result("find_replacement", **({"on_our_wages": False} | arguments))["candidates"]
+    return [candidate["player"]["name"] for candidate in found]
 
 
 def test_a_player_who_plays_like_the_target_ranks_first(mezzala):
@@ -19,7 +20,9 @@ def test_a_player_who_plays_like_the_target_ranks_first(mezzala):
 def test_reasons_name_the_candidates_strongest_attributes_in_words(mezzala):
     target = mine("Old Regista", positions=("dm",), ca=110, attributes=PASSER)
     alike = player("Set Piece Man", positions=("dm",), ca=110, attributes=PASSER | {"free_kick_taking": 19})
-    reasons = mezzala(snapshot([target, alike])).result("find_replacement", player="Old Regista")["candidates"][0]
+    reasons = mezzala(snapshot([target, alike])).result("find_replacement", player="Old Regista", on_our_wages=False)[
+        "candidates"
+    ][0]
     assert "strongest in free kick taking, passing, vision, technique" in reasons["reasons"][0]
 
 
@@ -81,7 +84,7 @@ def test_a_player_valued_at_zero_fits_any_budget(mezzala):
     target = mine("Captain", positions=("dc",), ca=120)
     amateur = player("Amateur", positions=("dc",), ca=118, value=0)
     app = mezzala(snapshot([target, amateur], transfer_budget=0))
-    report = app.result("find_replacement", player="Captain")
+    report = app.result("find_replacement", player="Captain", on_our_wages=False)
     assert [(c["player"]["name"], c["player"]["value"]) for c in report["candidates"]] == [("Amateur", "£0")]
 
 
@@ -98,3 +101,15 @@ def test_a_namesake_is_picked_out_by_club(mezzala):
     alike = player("Lookalike Striker", positions=("stc",), ca=120)
     report = mezzala(snapshot([ours, theirs, alike])).result("find_replacement", player="John Smith", club="Club 2")
     assert report["position"] == "striker"
+
+
+def test_replacements_stay_within_your_wage_structure_by_default(mezzala):
+    squad = [*eleven(wage=3_000), mine("Leaving Mid", positions=("mc",), ca=100, wage=3_000)]
+    squad += [player("Affordable Mid", positions=("mc",), ca=100, wage=2_000),
+              player("Dear Mid", positions=("mc",), ca=100, wage=6_000)]  # fmt: skip
+    app = mezzala(snapshot(squad))
+    result = app.result("find_replacement", player="Leaving Mid")
+    assert [c["player"]["name"] for c in result["candidates"]] == ["Affordable Mid"]
+    assert result["max_expected_wage"] == "£3,000 p/w (your top earner's wage)"
+    wider = app.result("find_replacement", player="Leaving Mid", on_our_wages=False)
+    assert {c["player"]["name"] for c in wider["candidates"]} == {"Affordable Mid", "Dear Mid"}

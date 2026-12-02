@@ -70,5 +70,7 @@ def test_recruitment_plan_says_why_a_player_might_refuse_to_join(mezzala):
 def test_replacement_candidates_carry_the_willingness_verdict(mezzala):
     squad = [*eleven(), mine("Leaving Mid", positions=("mc",), ca=100)]
     squad.append(player("Big Club Mid", positions=("mc",), ca=100, club_reputation=9_000))
-    candidates = mezzala(snapshot(squad)).result("find_replacement", player="Leaving Mid")["candidates"]
+    candidates = mezzala(snapshot(squad)).result("find_replacement", player="Leaving Mid", on_our_wages=False)[
+        "candidates"
+    ]
     assert candidates[0]["willingness"] == "unlikely: a big step down from Club 2 (club reputation 9000)"

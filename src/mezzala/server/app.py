@@ -480,6 +480,7 @@ def create_server(
         max_wage: float | None = None,
         position: PositionChoice = None,
         within_reach: bool = True,
+        on_our_wages: bool = True,
         limit: int = DEFAULT_LIMIT,
     ) -> ReplacementReport:
         """Players outside the club with a similar attribute profile who could replace `player`, usually one
@@ -487,12 +488,14 @@ def create_server(
 
         max_fee and max_wage (weekly) are in pounds. max_fee defaults to the club's remaining transfer budget;
         free agents always qualify. position defaults to the player's main position. within_reach keeps
-        players whose reputation is close enough to the club's that a move is realistic."""
+        players whose reputation is close enough to the club's that a move is realistic. on_our_wages (the
+        default) keeps players expected to ask no more than your top earner's wage; set it false to search above
+        your wage structure."""
         current = read_current(career)
         snapshot = current.snapshot
         target = target_player(snapshot, player, club)
         fee_cap = optional_stored(max_fee) if max_fee is not None else snapshot.budget.transfer_remaining
-        limits = Limits(fee_cap, max_age, optional_stored(max_wage), within_reach)
+        limits = Limits(fee_cap, max_age, optional_stored(max_wage), within_reach, on_our_wages)
         result = find_replacements(recruitable(current), target.player, limits, limit, view, position)
         return ReplacementReport(save_context(current, target.notes), result)
 
