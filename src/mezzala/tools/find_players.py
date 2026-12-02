@@ -12,8 +12,11 @@ from mezzala.core.roles import role_score
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import Measure, Rating, View, measure_change, shows_hidden_information
 from mezzala.core.wages import describe_wage
-from mezzala.tools.player_filters import in_scope, search_filters
+from mezzala.tools.player_filters import Filter, in_scope, search_filters
 from mezzala.tools.player_search import Measures, PlayerSearch, SortBy, measures_for
+
+NEAR_MISSES_BELOW = 3
+NEAR_MISS_NAMES_SHOWN = 3
 
 
 @dataclass(frozen=True)
@@ -57,11 +60,20 @@ class CompactPlayer:
 
 
 @dataclass(frozen=True)
+class NearMiss:
+    missed_only: str
+    players: int
+    missed_by_at_most: str | None
+    closest: list[str]
+
+
+@dataclass(frozen=True)
 class FoundPlayers:
     matched: int
     sorted_by: str
     players: list[FoundPlayer]
     compact_players: list[CompactPlayer]
+    near_misses: list[NearMiss]
 
 
 def group_for(player: Player, search: PlayerSearch) -> PositionGroup:
@@ -157,16 +169,49 @@ def compact(player: Player, measures: Measures, view: View) -> CompactPlayer:
     )  # fmt: skip
 
 
+def only_failed(player: Player, filters: list[Filter]) -> Filter | None:
+    failed = [check for check in filters if not check.passes(player)]
+    return failed[0] if len(failed) == 1 else None
+
+
+def closest_label(player: Player, check: Filter) -> str:
+    margin = check.missed_by(player)
+    club = player.club_name or "free agent"
+    return f"{player.name} ({club})" if margin is None else f"{player.name} ({club}): {check.describe(margin)} out"
+
+
+def near_miss(check: Filter, players: list[Player]) -> NearMiss:
+    margins = [check.missed_by(player) for player in players]
+    known = [margin for margin in margins if margin is not None]
+    closest = sorted(players, key=lambda player: (check.missed_by(player) is None, check.missed_by(player) or 0))
+    return NearMiss(
+        check.name,
+        len(players),
+        check.describe(max(known)) if known and len(known) == len(margins) else None,
+        [closest_label(player, check) for player in closest[:NEAR_MISS_NAMES_SHOWN]],
+    )
+
+
+def near_misses(candidates: list[Player], filters: list[Filter]) -> list[NearMiss]:
+    by_filter: dict[str, tuple[Filter, list[Player]]] = {}
+    for player in candidates:
+        check = only_failed(player, filters)
+        if check is not None:
+            by_filter.setdefault(check.name, (check, []))[1].append(player)
+    found = [near_miss(check, players) for check, players in by_filter.values()]
+    return sorted(found, key=lambda miss: miss.players, reverse=True)
+
+
 def find_players(snapshot: Snapshot, search: PlayerSearch, view: View) -> FoundPlayers:
     measures = measures_for(snapshot)
     filters = search_filters(search, measures)
-    matched = [
-        player
-        for player in snapshot.players
-        if in_scope(player, snapshot, search.scope) and all(check.passes(player) for check in filters)
-    ]
+    candidates = [player for player in snapshot.players if in_scope(player, snapshot, search.scope)]
+    matched = [player for player in candidates if all(check.passes(player) for check in filters)]
     matched.sort(key=sort_key(search.sort_by, search, measures))
+    misses = near_misses(candidates, filters) if len(matched) < NEAR_MISSES_BELOW else []
     shown = matched[: search.limit]
     if search.compact:
-        return FoundPlayers(len(matched), search.sort_by.value, [], [compact(p, measures, view) for p in shown])
-    return FoundPlayers(len(matched), search.sort_by.value, [found(p, search, measures, view) for p in shown], [])
+        rows = [compact(p, measures, view) for p in shown]
+        return FoundPlayers(len(matched), search.sort_by.value, [], rows, misses)
+    full = [found(p, search, measures, view) for p in shown]
+    return FoundPlayers(len(matched), search.sort_by.value, full, [], misses)

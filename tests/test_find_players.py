@@ -337,3 +337,25 @@ def test_fog_of_war_leaves_injury_proneness_out_of_search_results(mezzala):
     fragile = player("Fragile", attributes={"injury_proneness": 14})
     app = mezzala(snapshot([fragile]), view=View.SPOILER_FREE)
     assert app.result("find_players", compact=True)["compact_players"][0]["injury_proneness"] is None
+
+
+def test_a_search_with_too_few_matches_lists_near_misses_by_the_one_filter_they_failed(mezzala):
+    squad = [
+        player("Wage 300 Over", wage=5_300),
+        player("Wage 100 Over", wage=5_100),
+        player("Too Old", wage=2_000, age=34),
+        player("Fails Twice", wage=9_000, age=34),
+    ]
+    result = mezzala(snapshot(squad)).result("find_players", max_wage=5_000, max_age=30)
+    assert result["matched"] == 0
+    assert result["near_misses"] == [
+        {"missed_only": "max_wage", "players": 2, "missed_by_at_most": "£300 p/w",
+         "closest": ["Wage 100 Over (Club 2): £100 p/w out", "Wage 300 Over (Club 2): £300 p/w out"]},
+        {"missed_only": "max_age", "players": 1, "missed_by_at_most": "4 years",
+         "closest": ["Too Old (Club 2): 4 years out"]},
+    ]  # fmt: skip
+
+
+def test_a_search_with_enough_matches_lists_no_near_misses(mezzala):
+    squad = [player(f"Fine {n}", wage=2_000) for n in range(3)] + [player("Over", wage=5_100)]
+    assert mezzala(snapshot(squad)).result("find_players", max_wage=5_000)["near_misses"] == []

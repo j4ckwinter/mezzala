@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
+from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.nationality import holds_nationality, needs_no_work_permit
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import Fit, PositionGroup, covers, fit
@@ -19,10 +20,40 @@ from mezzala.core.wages import amount
 from mezzala.tools.player_search import Measures, PlayerSearch, SearchScope, wage_for
 
 
+def unmeasured(_: Player) -> int | None:
+    return None
+
+
+def plain(amount: int) -> str:
+    return str(amount)
+
+
 @dataclass(frozen=True)
 class Filter:
     name: str
     passes: Callable[[Player], bool]
+    missed_by: Callable[[Player], int | None] = unmeasured
+    describe: Callable[[int], str] = plain
+
+
+def over(amount: int | None, limit: int) -> int | None:
+    return None if amount is None else amount - limit
+
+
+def under(amount: int | None, limit: int) -> int | None:
+    return None if amount is None else limit - amount
+
+
+def years(amount: int) -> str:
+    return f"{amount} year" if amount == 1 else f"{amount} years"
+
+
+def ca_points(amount: int) -> str:
+    return f"{amount} CA"
+
+
+def pa_points(amount: int) -> str:
+    return f"{amount} PA"
 
 
 def in_scope(player: Player, snapshot: Snapshot, scope: SearchScope) -> bool:
@@ -63,16 +94,31 @@ def profile_filters(search: PlayerSearch) -> list[Filter]:
         found.append(Filter("position", lambda p: plays_there(p, group, search.natural_only)))
     if (second := search.natural_or_accomplished_at) is not None:
         found.append(Filter("natural_or_accomplished_at", lambda p: covers(p, second)))
-    if search.min_age is not None:
-        found.append(Filter("min_age", lambda p: at_least(p.age, search.min_age)))
-    if search.max_age is not None:
-        found.append(Filter("max_age", lambda p: at_most(p.age, search.max_age)))
-    if search.min_ca is not None:
-        found.append(Filter("min_ca", lambda p: at_least(p.current_ability, search.min_ca)))
-    if search.max_ca is not None:
-        found.append(Filter("max_ca", lambda p: at_most(p.current_ability, search.max_ca)))
-    if search.min_pa is not None:
-        found.append(Filter("min_pa", lambda p: at_least(p.potential_ability, search.min_pa)))
+    if (youngest := search.min_age) is not None:
+        found.append(Filter("min_age", lambda p: p.age >= youngest, lambda p: under(p.age, youngest), years))
+    if (oldest := search.max_age) is not None:
+        found.append(Filter("max_age", lambda p: p.age <= oldest, lambda p: over(p.age, oldest), years))
+    if (lowest := search.min_ca) is not None:
+        found.append(
+            Filter(
+                "min_ca", lambda p: p.current_ability >= lowest, lambda p: under(p.current_ability, lowest), ca_points
+            )
+        )
+    if (highest := search.max_ca) is not None:
+        found.append(
+            Filter(
+                "max_ca", lambda p: p.current_ability <= highest, lambda p: over(p.current_ability, highest), ca_points
+            )
+        )
+    if (potential := search.min_pa) is not None:
+        found.append(
+            Filter(
+                "min_pa",
+                lambda p: p.potential_ability >= potential,
+                lambda p: under(p.potential_ability, potential),
+                pa_points,
+            )
+        )
     if (nationality := search.nationality) is not None:
         found.append(Filter("nationality", lambda p: holds_nationality(p, nationality)))
     if search.work_permit_free_only:
@@ -87,20 +133,38 @@ def money_filters(search: PlayerSearch, measures: Measures) -> list[Filter]:
         found.append(Filter("free_agents_only", lambda p: p.is_free_agent))
     if search.clubs_only:
         found.append(Filter("clubs_only", lambda p: not p.is_free_agent))
-    if search.max_fee is not None:
-        found.append(Filter("max_fee", lambda p: p.costs_no_fee or at_most(p.value, search.max_fee)))
-    if search.max_wage is not None:
-        found.append(Filter("max_wage", lambda p: p.is_free_agent or at_most(wage_for(p, snapshot), search.max_wage)))
-    if search.max_expected_wage is not None:
+    if (fee := search.max_fee) is not None:
+        found.append(
+            Filter(
+                "max_fee", lambda p: p.costs_no_fee or at_most(p.value, fee), lambda p: over(p.value, fee), format_money
+            )
+        )
+    if (wage := search.max_wage) is not None:
+        found.append(
+            Filter(
+                "max_wage",
+                lambda p: p.is_free_agent or at_most(wage_for(p, snapshot), wage),
+                lambda p: over(wage_for(p, snapshot), wage),
+                format_weekly_wage,
+            )
+        )
+    if (asked := search.max_expected_wage) is not None:
         found.append(
             Filter(
                 "max_expected_wage",
-                lambda p: at_most(amount(measures.wage_guide.expected(p)), search.max_expected_wage),
+                lambda p: at_most(amount(measures.wage_guide.expected(p)), asked),
+                lambda p: over(amount(measures.wage_guide.expected(p)), asked),
+                format_weekly_wage,
             )
         )
-    if search.max_release_clause is not None:
+    if (clause := search.max_release_clause) is not None:
         found.append(
-            Filter("max_release_clause", lambda p: at_most(measures.release_clause(p), search.max_release_clause))
+            Filter(
+                "max_release_clause",
+                lambda p: at_most(measures.release_clause(p), clause),
+                lambda p: over(measures.release_clause(p), clause),
+                format_money,
+            )
         )
     return found
 
