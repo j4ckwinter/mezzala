@@ -16,6 +16,7 @@ from mezzala.tools.find_players import FoundPlayers
 from mezzala.tools.fitness import FitnessReport
 from mezzala.tools.league_comparison import LeagueComparison
 from mezzala.tools.league_values import LeagueValues
+from mezzala.tools.loan_watch import LoanWatch
 from mezzala.tools.next_job import NextJob
 from mezzala.tools.next_opponent import NextOpponent
 from mezzala.tools.performance import Performance
@@ -261,6 +262,12 @@ class TacticFitReport:
 class BidAdviceReport:
     context: SaveContext
     result: BidAdvice
+
+
+@dataclass(frozen=True)
+class LoanWatchReport:
+    context: SaveContext
+    result: LoanWatch
 
 
 @dataclass(frozen=True)

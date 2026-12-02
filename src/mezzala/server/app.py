@@ -58,6 +58,7 @@ from mezzala.server.reports import (
     FoundPlayersReport,
     LeagueComparisonReport,
     LeagueValuesReport,
+    LoanWatchReport,
     NextJobReport,
     NextOpponentReport,
     PerformanceReport,
@@ -95,6 +96,7 @@ from mezzala.tools.find_players import find_players
 from mezzala.tools.fitness import fitness
 from mezzala.tools.league_comparison import league_comparison
 from mezzala.tools.league_values import league_values
+from mezzala.tools.loan_watch import loan_watch, loaned_out_uids
 from mezzala.tools.next_job import next_job
 from mezzala.tools.next_opponent import next_opponent
 from mezzala.tools.performance import PerformanceScope, PerformanceSearch, PerformanceSort, performance
@@ -518,6 +520,16 @@ def create_server(
         filters = RiserFilters(scope, min_ca_gain, floor, within_reach, age_limit, fee_cap, position)
         result = find_risers(recruitable(current), career.baseline(current, since), filters, limit, view)
         return RisersReport(save_context(current), result)
+
+    @server.tool(name="loan_watch")
+    def loan_watch_tool() -> LoanWatchReport:
+        """Is each loan working? Every player you have loaned out: where, until when, this season's minutes,
+        starts, rating, goals and assists, how much he is playing against your own first team's games, and his
+        ability change since the first snapshot at the loan club, with a verdict (working, not working, or too early
+        to say)."""
+        current = read_current(career)
+        history = career.past_players(current, loaned_out_uids(current.snapshot))
+        return LoanWatchReport(save_context(current), loan_watch(current.snapshot, history, view))
 
     @server.tool(name="sell_high")
     def sell_high_tool(limit: int = DEFAULT_LIMIT) -> SellHighReport:
