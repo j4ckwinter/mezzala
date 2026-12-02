@@ -42,7 +42,7 @@ def test_wages_must_fit_the_wage_room(mezzala):
     striker = picks(mezzala(snapshot(squad)), weekly_wage_budget=5_000)["striker"]
     assert (striker["target"]["name"], striker["weekly_wage"]) == (
         "Modest Wages",
-        "about £2,000 p/w (the top of the going rate at clubs like yours in your country; he earns £3,000 p/w now)",
+        "about £3,750 p/w (his £3,000 p/w now plus the raise a move takes)",
     )
 
 

@@ -1,20 +1,23 @@
 from dataclasses import dataclass
 from enum import StrEnum
-from statistics import median, quantiles
+from statistics import median
 
 from mezzala.core.metrics import PeerMedians, weekly_wage
 from mezzala.core.money import format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.reach import REPUTATION_REACH
+from mezzala.core.squad import is_outside_club
 
 GOING_RATE_ABILITY_BAND = 5
 WIDER_GOING_RATE_ABILITY_BAND = 10
 MIN_GOING_RATE_PLAYERS = 5
-QUARTILES = 4
+MOVE_RAISE = 1.25
+STEP_DOWN_RAISE_PER_REPUTATION_STEP = 0.25
+REPUTATION_STEP = 1_000
+FREE_AGENT_SHARE_OF_LAST_WAGE = 0.6
 
 
-class WageSource(StrEnum):
-    CURRENT = "his current wage"
+class GoingRateSource(StrEnum):
     DOMESTIC = "the going rate at clubs like yours in your country"
     SIMILAR_CLUBS = "the going rate at clubs like yours"
     WORLDWIDE = "similar players worldwide"
@@ -23,47 +26,79 @@ class WageSource(StrEnum):
 @dataclass(frozen=True)
 class WageEstimate:
     amount: int
-    source: WageSource
-    earns_now: int | None = None
+    basis: str | None
 
 
 @dataclass(frozen=True)
 class GoingRate:
     typical: int
-    top: int
-    source: WageSource
+    source: GoingRateSource
+
+
+def move_raise(player: Player, club_reputation: int) -> float:
+    step_down = max((player.club_reputation or 0) - club_reputation, 0)
+    return MOVE_RAISE + STEP_DOWN_RAISE_PER_REPUTATION_STEP * step_down / REPUTATION_STEP
+
+
+def asked_under_contract(player: Player, club_reputation: int) -> WageEstimate | None:
+    if not player.wage:
+        return None
+    basis = f"his {format_weekly_wage(player.wage)} now plus the raise a move takes"
+    if (player.club_reputation or 0) > club_reputation:
+        basis += f", more to drop to a smaller club than {player.club_name or 'his'}"
+    return WageEstimate(round(player.wage * move_raise(player, club_reputation)), basis)
+
+
+def asked_as_free_agent(player: Player) -> WageEstimate | None:
+    last = last_or_current_wage(player)
+    if not last:
+        return None
+    where = f"at {player.last_club_name}" if player.last_club_name else "on his last contract"
+    basis = (
+        f"{FREE_AGENT_SHARE_OF_LAST_WAGE:.0%} of the {format_weekly_wage(last)} he earned {where}: "
+        "free agents ask less than they earned, but their demands follow it"
+    )
+    return WageEstimate(round(last * FREE_AGENT_SHARE_OF_LAST_WAGE), basis)
+
+
+def last_or_current_wage(player: Player) -> int | None:
+    return (player.wage or player.last_wage) if player.is_free_agent else player.wage
 
 
 @dataclass(frozen=True)
 class WageGuide:
+    club_uid: int
+    club_reputation: int
     domestic: list[tuple[int, int]]
     similar_clubs: list[tuple[int, int]]
     peers: PeerMedians
 
     def going_rate(self, player: Player) -> GoingRate | None:
         searches = (
-            (self.domestic, GOING_RATE_ABILITY_BAND, WageSource.DOMESTIC),
-            (self.domestic, WIDER_GOING_RATE_ABILITY_BAND, WageSource.DOMESTIC),
-            (self.similar_clubs, GOING_RATE_ABILITY_BAND, WageSource.SIMILAR_CLUBS),
+            (self.domestic, GOING_RATE_ABILITY_BAND, GoingRateSource.DOMESTIC),
+            (self.domestic, WIDER_GOING_RATE_ABILITY_BAND, GoingRateSource.DOMESTIC),
+            (self.similar_clubs, GOING_RATE_ABILITY_BAND, GoingRateSource.SIMILAR_CLUBS),
         )
         for wages, band, source in searches:
             nearby = [wage for ability, wage in wages if abs(ability - player.current_ability) <= band]
             if len(nearby) >= MIN_GOING_RATE_PLAYERS:
-                return GoingRate(
-                    round(median(nearby)), round(quantiles(nearby, n=QUARTILES, method="inclusive")[-1]), source
-                )
+                return GoingRate(round(median(nearby)), source)
         estimate = self.peers.of(player)
-        return None if estimate is None else GoingRate(round(estimate), round(estimate), WageSource.WORLDWIDE)
+        return None if estimate is None else GoingRate(round(estimate), GoingRateSource.WORLDWIDE)
+
+    def asked_from_pay(self, player: Player) -> WageEstimate | None:
+        if player.is_free_agent:
+            return asked_as_free_agent(player)
+        return asked_under_contract(player, self.club_reputation)
 
     def expected(self, player: Player) -> WageEstimate | None:
+        if not is_outside_club(player, self.club_uid):
+            return WageEstimate(player.wage, None) if player.wage else None
+        asked = self.asked_from_pay(player)
         rate = self.going_rate(player)
-        if rate is None:
-            return WageEstimate(player.wage, WageSource.CURRENT) if player.wage else None
-        if not player.wage or player.wage < rate.typical:
-            return WageEstimate(rate.typical, rate.source)
-        if player.wage <= rate.top or rate.source is WageSource.WORLDWIDE:
-            return WageEstimate(player.wage, WageSource.CURRENT)
-        return WageEstimate(rate.top, rate.source, player.wage)
+        if rate is not None and (asked is None or asked.amount < rate.typical):
+            return WageEstimate(rate.typical, rate.source.value)
+        return asked
 
 
 def at_similar_club(player: Player, snapshot: Snapshot) -> bool:
@@ -77,6 +112,8 @@ def wage_guide(snapshot: Snapshot) -> WageGuide:
         player for player in snapshot.players if player.first_team and player.wage and at_similar_club(player, snapshot)
     ]
     return WageGuide(
+        snapshot.club_uid,
+        snapshot.club_reputation,
         [(p.current_ability, p.wage or 0) for p in similar if p.club_nation_id == snapshot.club_nation_id],
         [(p.current_ability, p.wage or 0) for p in similar],
         PeerMedians(snapshot.players, weekly_wage),
@@ -86,14 +123,9 @@ def wage_guide(snapshot: Snapshot) -> WageGuide:
 def describe_wage(estimate: WageEstimate | None) -> str:
     if estimate is None:
         return "unknown"
-    if estimate.source is WageSource.CURRENT:
+    if estimate.basis is None:
         return format_weekly_wage(estimate.amount)
-    if estimate.earns_now is not None:
-        return (
-            f"about {format_weekly_wage(estimate.amount)} (the top of {estimate.source.value}; "
-            f"he earns {format_weekly_wage(estimate.earns_now)} now)"
-        )
-    return f"about {format_weekly_wage(estimate.amount)} ({estimate.source.value})"
+    return f"about {format_weekly_wage(estimate.amount)} ({estimate.basis})"
 
 
 def amount(estimate: WageEstimate | None) -> int | None:

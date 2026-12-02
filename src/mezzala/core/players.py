@@ -118,6 +118,9 @@ class Player:
     squad_status: str | None = None
     renewal_offer: PendingDeal | None = None
     moves_lined_up: tuple[PendingDeal, ...] = ()
+    last_wage: int | None = None
+    last_club_name: str | None = None
+    last_club_country: str | None = None
 
     @property
     def headroom(self) -> int:

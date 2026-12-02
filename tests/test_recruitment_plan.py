@@ -21,7 +21,7 @@ def striker_market():
     squad += [
         player("Free Striker", positions=("stc",), ca=120, club=None, value=None, wage=None),
         player("Expiring Striker", positions=("stc",), ca=121, value=2_000_000, contract_end=SOON,
-               club_nation_id=FOREIGN),
+               club_nation_id=FOREIGN, wage=1_000),
         player("Transfer Striker", positions=("stc",), ca=122, value=500_000),
         player("Dear Striker", positions=("stc",), ca=150, value=9_000_000),
     ]  # fmt: skip

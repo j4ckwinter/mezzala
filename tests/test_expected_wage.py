@@ -1,3 +1,6 @@
+from dataclasses import replace
+from datetime import date
+
 from factory import eleven, mine, player, snapshot
 
 GOING_RATE = "about £2,000 p/w (the going rate at clubs like yours in your country)"
@@ -25,16 +28,50 @@ def expected_wage(app, name):
     return {f["player"]["name"]: f for f in app.result("find_players")["players"]}[name]["expected_wage"]
 
 
-def test_a_player_paid_more_than_clubs_like_yours_pay_is_expected_to_ask_for_the_top_of_their_range(mezzala):
-    app = mezzala(paid_at_clubs_like_yours(player("Well Paid", positions=("mc",), wage=20_000, club_reputation=9_000)))
-    assert expected_wage(app, "Well Paid") == (
-        "about £4,000 p/w (the top of the going rate at clubs like yours in your country; he earns £20,000 p/w now)"
+def test_a_player_under_contract_is_expected_to_want_a_raise_on_his_wage_to_move(mezzala):
+    app = mezzala(paid_at_clubs_like_yours(player("Well Paid", positions=("mc",), wage=4_000)))
+    assert expected_wage(app, "Well Paid") == "about £5,000 p/w (his £4,000 p/w now plus the raise a move takes)"
+
+
+def test_dropping_to_a_smaller_club_takes_a_bigger_raise(mezzala):
+    app = mezzala(paid_at_clubs_like_yours(player("Big Club", positions=("mc",), wage=20_000, club_reputation=9_000)))
+    assert expected_wage(app, "Big Club") == (
+        "about £45,000 p/w (his £20,000 p/w now plus the raise a move takes, more to drop to a smaller club than "
+        "Club 2)"
     )
 
 
-def test_a_player_paid_within_the_range_at_clubs_like_yours_is_expected_to_want_his_wage(mezzala):
-    app = mezzala(paid_at_clubs_like_yours(player("Fairly Paid", positions=("mc",), wage=3_500, club_reputation=9_000)))
-    assert expected_wage(app, "Fairly Paid") == "£3,500 p/w"
+def test_a_player_paid_below_the_going_rate_is_expected_to_ask_for_it(mezzala):
+    app = mezzala(paid_at_clubs_like_yours(player("Cheap", positions=("mc",), wage=500, club_nation_id=999)))
+    assert expected_wage(app, "Cheap") == "about £3,000 p/w (the going rate at clubs like yours in your country)"
+
+
+def test_your_own_player_is_expected_to_cost_what_he_earns(mezzala):
+    app = mezzala(paid_at_clubs_like_yours(player("Someone", positions=("mc",))))
+    found = {f["player"]["name"]: f for f in app.result("find_players", scope="own")["players"]}
+    assert found["Mid 5000"]["expected_wage"] == "£5,000 p/w"
+
+
+def test_a_free_agent_is_expected_to_ask_for_a_share_of_what_he_last_earned(mezzala):
+    star = player("Released Star", positions=("mc",), wage=35_000, reputation=5_500)
+    app = mezzala(paid_at_clubs_like_yours(star))
+    app.call("snapshot")
+    released = replace(star, club_uid=None, club_name=None, club_reputation=None, club_nation_id=None, wage=None)
+    app.play_to(replace(paid_at_clubs_like_yours(released), game_date=date(2026, 7, 2)))
+    assert expected_wage(app, "Released Star") == (
+        "about £21,000 p/w (60% of the £35,000 p/w he earned at Club 2: free agents ask less than they earned, but "
+        "their demands follow it)"
+    )
+
+
+def test_a_free_agents_last_contract_is_kept_while_he_stays_unattached(mezzala):
+    star = player("Released Star", positions=("mc",), wage=35_000)
+    app = mezzala(paid_at_clubs_like_yours(star))
+    app.call("snapshot")
+    released = replace(star, club_uid=None, club_name=None, club_reputation=None, club_nation_id=None, wage=None)
+    app.play_to(replace(paid_at_clubs_like_yours(released), game_date=date(2026, 7, 2)))
+    app.play_to(replace(paid_at_clubs_like_yours(released), game_date=date(2026, 8, 2)))
+    assert expected_wage(app, "Released Star").startswith("about £21,000 p/w (60% of the £35,000 p/w")
 
 
 def test_contract_watch_free_agents_carry_the_estimate_too(mezzala):

@@ -57,7 +57,8 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Which league a club is in, and how a league is named | `src/mezzala/core/leagues.py` |
 | When the season's contracts end, who leaves and who joins by then, the wage bill and room that leaves, and when a budget may be out of date | `src/mezzala/core/budget.py` |
 | Money units and formatting | `src/mezzala/core/money.py` |
-| What wage a player would ask of you: the going rate for his ability at clubs like yours, his own wage when it sits within their range, and the top of that range when he earns more | `src/mezzala/core/wages.py` |
+| What wage a player would ask of you: his wage now plus the raise a move takes (more to drop to a smaller club), a free agent's share of his last wage, never below the going rate for his ability at clubs like yours | `src/mezzala/core/wages.py` |
+| A free agent's last contract: his wage and club at the latest earlier snapshot that had him at a club | `src/mezzala/core/last_contracts.py` |
 | How a player is shown in answers | `src/mezzala/core/summary.py` |
 | How ability is shown: CA and PA as numbers, or as stars in spoiler-free mode | `src/mezzala/core/view.py` |
 | Finding a player by name, and which of several players with the same name is the likeliest | `src/mezzala/core/lookup.py` |

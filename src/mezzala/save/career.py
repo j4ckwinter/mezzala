@@ -1,18 +1,20 @@
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
 import fmsave
 
+from mezzala.core.last_contracts import with_last_contracts
 from mezzala.core.players import PastPlayers, Snapshot
 from mezzala.save.reader import UnreadableSave
 from mezzala.save.store import FileStamp, SnapshotStore
 
 CACHED_SNAPSHOTS = 2
 MAX_HISTORY_SNAPSHOTS = 12
+LAST_CONTRACT_LOOKBACK_SNAPSHOTS = 3
 SAVE_READ_ATTEMPTS = 4
 SAVE_SETTLE_SECONDS = 2.0
 SIGNS_OF_A_SAVE_BEING_WRITTEN = (fmsave.CorruptSaveError, fmsave.SaveChangedError, OSError)
@@ -79,8 +81,14 @@ class Career:
         cached = self._loaded.get(stored)
         return self._remember(stored, cached or self._store.load(career, game_date))
 
+    def _newest_before(self, career: str, game_date: date) -> Iterator[Snapshot]:
+        earlier = [day for day in self._store.dates(career) if day < game_date]
+        for day in reversed(earlier[-LAST_CONTRACT_LOOKBACK_SNAPSHOTS:]):
+            yield self._store.load(career, day)
+
     def _refresh(self, path: Path, career: str, stamp: FileStamp) -> Snapshot:
-        snapshot = self._read(path)
+        read = self._read(path)
+        snapshot = with_last_contracts(read, self._newest_before(career, read.game_date))
         self._store.put(career, snapshot, stamp)
         return self._remember(self._store.snapshot_id(career, snapshot.game_date), snapshot)
 
