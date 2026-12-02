@@ -47,3 +47,13 @@ def test_every_club_parameter_explains_it_is_only_for_telling_players_apart():
                             ("watch_player", "club")):  # fmt: skip
         description = schemas()[tool]["properties"][parameter]["description"]
         assert description.startswith("The club the player is at now, to tell apart players who share a name")
+
+
+def test_the_instructions_index_every_tool_by_the_question_it_answers():
+    async def run() -> list[str]:
+        async with Client(create_server(None, None, None)) as client:  # type: ignore[arg-type]
+            return [tool.name for tool in (await client.list_tools()).tools]
+
+    index = INSTRUCTIONS[INSTRUCTIONS.index("Which tool for which question") :]
+    missing = [name for name in asyncio.run(run()) if name not in index and name != "snapshot"]
+    assert missing == []

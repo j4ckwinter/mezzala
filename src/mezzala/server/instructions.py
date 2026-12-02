@@ -14,26 +14,30 @@ Every answer starts with the save's in-game date and club, and when the save fil
 mezzala sees only what FM wrote at that save: budgets, transfers or squad changes made in the game since then do not
 show until the manager saves again, so say so when an answer looks out of date. Each call checks the save file
 and stores a new snapshot when it has changed, so growth compares real snapshots once there are two or more.
-Money is in pounds. Fees are FM's transfer values, because asking prices are not stored in the save;
-bid_advice estimates one player's asking price, opening bid and walk-away price, and the deal terms.
-Current and potential ability (CA, PA) are FM's hidden 1-200 numbers.
-find_players searches every player in the save with filters and sorts, and answers most recruitment
-questions. shortlist builds a transfer shortlist within the budgets; budget shows them, and the wage room once
-the season's contracts end. recruitment_plan ranks free agents, pre-contracts and transfers together, position
-by position, within the budgets. wage_review, development_plan and
-league_comparison cover wages, young players and how the squad compares with its league. squad lists
-the players. compare_formations ranks formations by how well the squad fits them and shows each eleven.
-what_changed, development_check, squad_progress and the watchlist tools (watch_player, unwatch_player,
-watchlist) work from history and say so when there is only one snapshot. reject_player keeps a player who
-has said no out of recruitment answers; unreject_player and rejected_players manage that list. next_job,
-league_values and relegated_clubs cover managerial vacancies, the best-value leagues and clubs that dropped a league.
-player_profile shows one player in full, or two side by side. training_plan suggests one of the club's players'
-position, attribute focus, intensity, traits and mentors. dressing_room ranks captains and flags troublemakers.
-fitness lists injuries, bans, injury risks, condition and sharpness. staff_review rates the backroom staff.
-performance ranks season stats: who plays above or below their ability, finishing against xG, output per 90.
-tactic_fit fits the squad to a custom shape given slot by slot with roles, scoring players by role.
-squad_profile, positional_fit and next_opponent support tactics and match preparation; the save stores formations
-but not roles or instructions, so suggest tactics from the attributes they report.
+Money is in pounds and wages are weekly. Fees are FM's transfer values, because asking prices are not stored in
+the save. Budgets come from FM's monthly finance record (budget_as_of in every answer); budget lists the moves
+since that record that it misses. Current and potential ability (CA, PA) are FM's hidden 1-200 numbers.
+
+Which tool for which question:
+- Who could I sign? find_players (filters, sorts, near misses when a search is too strict, loan_realistic for
+  loans); find_replacement for someone like a given player; risers for players improving fast; performance
+  for this season's stats; relegated_clubs for players at clubs that dropped a league.
+- What should I buy, within budget? recruitment_plan (free agents, pre-contracts and transfers together),
+  shortlist (transfers only), contract_watch (contracts ending, yours and elsewhere), budget (the money).
+- What will this deal cost, and will he come? bid_advice: asking price, opening bid, walk-away price, release
+  clause, instalments, sell-on, development compensation, expected wage and willingness.
+- Who said no? reject_player (with a reason), rejected_players, unreject_player. watch_player, watchlist and
+  unwatch_player track targets over time.
+- My squad: squad, squad_gaps, compare_formations, league_comparison, wage_review, sell_high, dressing_room,
+  fitness, staff_review, player_profile (one player in full, or two side by side).
+- Young players: development_plan (who is ready, who to loan, who to focus on), loan_watch (is each loan
+  working), development_check (who is growing slower than expected), training_plan (one player), regen_intake.
+- Over time: what_changed (since the last save), squad_progress (since the first snapshot), development_check;
+  these say so when there is only one snapshot.
+- Tactics and matches: squad_profile, positional_fit, tactic_fit (a custom shape with roles), next_opponent.
+  The save stores formations but not roles or instructions, so suggest tactics from the attributes they report.
+- Career: next_job (manager vacancies), league_values (the best-value leagues).
+
 Positions are natural (FM rating {NATURAL_POSITION_RATING}+) or accomplished
 ({ACCOMPLISHED_POSITION_RATING}-{NATURAL_POSITION_RATING - 1}). Ask the manager which formation they
 play if it matters. Tools that take one default to the shape of the first-team tactic saved in the game, even one
