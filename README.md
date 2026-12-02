@@ -13,16 +13,17 @@ so i made an mcp server that reads my save and does the scouting for me. i ask c
 
 | tool | answers |
 | --- | --- |
-| `find_players` | searches the whole save: wonderkids under a price, undervalued players, players too good for their league, reserves stuck at bigger clubs, low release clauses, free agents, the best players in the world |
+| `find_players` | searches the whole save: wonderkids under a price, undervalued players, players too good for their league, reserves stuck at bigger clubs, low release clauses, free agents, utility players who cover a second position, loans a parent club would actually agree to, the best players in the world. every result says what he'd ask you to pay, whether that's beyond your wage structure, whether he'd come, and his injury record. a search that's too strict lists the near misses and what they missed on |
 | `squad` | everyone available, loanees included, with natural and accomplished positions |
 | `player_profile` | one player in full, or two side by side: attributes, hidden attributes, personality, feet, traits, fitness, injuries, this season's stats and what's changed |
 | `compare_formations` | which formation your squad fits best, with the eleven for each |
 | `tactic_fit` | your squad in any shape you describe slot by slot with roles (`AML: inside forward`, `WBR: wing-back`), the best player for each slot by role, and the weakest slots |
 | `shortlist` | a realistic shortlist, one target per weak position, within your transfer budget and wage room |
-| `budget` | transfer budget, wage budget, bill and room, and what's left once this season's leavers go and your lined-up signings arrive |
+| `budget` | transfer budget, wage budget, bill and room, which month's finance record they're from, who's come or gone since that record, the wage room after those and your lined-up deals, and what's left once this season's leavers go |
 | `recruitment_plan` | one ranked list per weak position mixing free agents, pre-contracts and transfers, with a pick each within your budgets |
 | `wage_review` | your wage bill, who's overpaid, and who could go without weakening the squad |
 | `development_plan` | which youngsters are ready, who to loan out, and who to focus on |
+| `loan_watch` | is the loan working? minutes, rating and ability growth for everyone you've loaned out |
 | `training_plan` | one of your players' position to train for, additional focus, intensity, traits to learn or unlearn, and who should mentor him |
 | `dressing_room` | who should captain the club, and who could unsettle the squad or push for a move |
 | `fitness` | who's injured or banned, injury-prone starters, and who's low on condition or match sharpness |
@@ -31,7 +32,7 @@ so i made an mcp server that reads my save and does the scouting for me. i ask c
 | `league_comparison` | where your squad ranks in your league, overall and position by position |
 | `what_changed` | what's changed since your last save: squad, budget, contracts, values, new regens, big transfers |
 | `watch_player`, `watchlist` | mezzala's own shortlist, flagging targets that got cheaper |
-| `reject_player`, `rejected_players` | players who've said no, kept out of recruitment answers until you take them off, and flagged when they're worth another go |
+| `reject_player`, `rejected_players` | players who've said no and why (wages, won't move, fee, loan terms), kept out of recruitment answers, flagged when they're worth another go, and taken off when they sign for you. three wage refusals and searches stick to your wage structure |
 | `development_check` | wonderkids who aren't developing as expected, and players in decline |
 | `squad_progress` | your squad now against when you started using mezzala |
 | `next_job` | open manager jobs, biggest club first, with each club's squad and money |
@@ -41,7 +42,8 @@ so i made an mcp server that reads my save and does the scouting for me. i ask c
 | `positional_fit` | starters whose attributes suit another position better |
 | `next_opponent` | your next opponent: likely shape, best eleven, key players, how they compare, recent form, and who's missing on both sides |
 | `squad_gaps` | your eleven for a formation, plus where you're thin, ageing, losing players, weak, or have no young successor coming through |
-| `find_replacement` | who plays like a player you're losing, fits your budget, and would actually sign |
+| `find_replacement` | who plays like a player you're losing, fits your budget and your wage structure, and would actually sign |
+| `bid_advice` | what a deal really costs: asking price, opening bid and walk-away price, release clause, whether instalments or a sell-on will fly, development compensation, his wage and whether he'll come |
 | `risers` | who's improving fastest: transfer targets, your own players, or ones you sold too early |
 | `sell_high` | which of your players to cash in on before their value drops |
 | `contract_watch` | your contracts and loans running out, plus free agents and pre-contract targets who'd start for you, with who you can sign now and who's likely to say no |
@@ -58,6 +60,8 @@ so you can ask things like:
 - "how do we compare with the rest of the league?"
 - "anyone out of contract next summer who'd walk into my team?"
 - "which of this year's regens are any good?"
+- "what should i bid for him, and will he even come?"
+- "are my loans working?"
 
 ## how it works
 
@@ -99,7 +103,9 @@ on windows, the second line ends in `\mezzala.exe` instead of `/mezzala`. to sti
 
 ## what it can't do
 
-- fees are fm's transfer values. asking prices aren't in the save.
+- asking prices aren't in the save, so `bid_advice` estimates them from fm's value, his contract, squad status and the selling club's money. the save doesn't say who's transfer listed or not for sale either, so tell it when fm does.
+- wage demands are estimates: what he earns now plus a raise to move, or a share of what a free agent last earned. fm has the final say.
+- budgets come from fm's monthly finance record, so they lag a few weeks behind the game. `budget` says which record and what it's missing.
 - it reads the shape of the first-team tactic you've saved, but not your roles or instructions. a shape that isn't one of the six built-in formations gets used as it is, and wing backs count as full backs. for roles, describe your tactic slot by slot to `tactic_fit`. fm only stores a tactic once you've set one up, so without one it uses 4-3-3. you can always tell claude your formation (4-3-3, 4-2-3-1, 4-4-2, 4-4-2 diamond, 3-5-2 or 3-4-3).
 - `compare_formations` ranks shapes by how well your players fit them, not by how the match engine rates them. it treats wingers and wide midfielders as the same position, and full backs and wing backs too, so 4-1-4-1 and 5-3-2 would tie with 4-3-3 and 3-5-2.
 - it sees everything, including hidden ca and pa, unless you switch fog of war on. even then it can't know which players your scouts have actually seen.
