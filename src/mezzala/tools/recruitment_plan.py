@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from mezzala.core.formations import Shape
 from mezzala.core.lineup import Bar, level_in, weakest_starters
+from mezzala.core.metrics import league_levels
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, covers
@@ -11,6 +12,7 @@ from mezzala.core.squad import available_squad, is_outside_club
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import View
 from mezzala.core.wages import WageGuide, amount, describe_wage, wage_guide, with_wage_warning
+from mezzala.core.willingness import Pull, pull_of, willingness
 from mezzala.tools.shortlist import CLOSE_ENOUGH_ABILITY, SpendingRoom, age_limit, improves_on
 from mezzala.tools.squad_gaps import squad_gaps
 
@@ -64,15 +66,21 @@ def how_to_sign(candidate: Candidate, snapshot: Snapshot) -> str:
             return "transfer: his club will want a fee"
 
 
-def option(candidate: Candidate, snapshot: Snapshot, wages: WageGuide, view: View) -> Option:
+def refusal_reasons(player: Player, pull: Pull) -> list[str]:
+    found = willingness(player, pull)
+    return [] if found is None else found.reasons
+
+
+def option(candidate: Candidate, snapshot: Snapshot, wages: WageGuide, pull: Pull, view: View) -> Option:
     player = candidate.player
+    warnings = signing_warnings(player, snapshot, candidate.route) + refusal_reasons(player, pull)
     return Option(
         summarize(player, view),
         candidate.route.value,
         how_to_sign(candidate, snapshot),
         format_money(candidate.fee),
         describe_wage(wages.expected(player)),
-        with_wage_warning(signing_warnings(player, snapshot, candidate.route), player, wages),
+        with_wage_warning(warnings, player, wages),
     )
 
 
@@ -112,6 +120,7 @@ def recruitment_plan(
 ) -> RecruitmentPlan:
     bars = weakest_starters(available_squad(snapshot), shape)
     wages = wage_guide(snapshot)
+    pull = pull_of(snapshot, league_levels(snapshot.players))
     budget = SpendingRoom(transfer_budget, weekly_wage_room)
     taken: set[int] = set()
     fees = 0
@@ -135,8 +144,8 @@ def recruitment_plan(
                 position.group,
                 position.issues,
                 improves_on(bar, view),
-                None if pick is None else option(pick, snapshot, wages, view),
-                [option(c, snapshot, wages, view) for c in shown],
+                None if pick is None else option(pick, snapshot, wages, pull, view),
+                [option(c, snapshot, wages, pull, view) for c in shown],
             )
         )
     return RecruitmentPlan(

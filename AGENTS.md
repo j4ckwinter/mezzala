@@ -51,6 +51,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | The assignment algorithm the eleven uses (Hungarian, minimum cost) | `src/mezzala/core/assignment.py` |
 | How a player can be signed (free agent, pre-contract or transfer) and its fee, when a pre-contract can be agreed, and the warnings that make a signing less likely | `src/mezzala/core/signing.py` |
 | Which players a club can realistically sign | `src/mezzala/core/reach.py` |
+| Whether a player elsewhere is likely to agree to join: reputation gap, step down in club, stronger league, ambition, a starting place | `src/mezzala/core/willingness.py` |
 | Attribute profiles, how alike two players are, and the key attributes for each position | `src/mezzala/core/profile.py` |
 | Projected and observed growth | `src/mezzala/core/growth.py` |
 | Derived numbers: comparisons with similar players, league level, which release clause applies | `src/mezzala/core/metrics.py` |

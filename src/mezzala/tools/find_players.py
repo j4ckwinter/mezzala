@@ -12,6 +12,7 @@ from mezzala.core.roles import role_score
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import Measure, Rating, View, measure_change, shows_hidden_information
 from mezzala.core.wages import describe_wage
+from mezzala.core.willingness import Willingness, willingness
 from mezzala.tools.player_filters import Filter, in_scope, search_filters
 from mezzala.tools.player_search import Measures, PlayerSearch, SortBy, measures_for
 
@@ -41,6 +42,7 @@ class FoundPlayer:
     needs_no_work_permit: bool
     injury_proneness: int | None
     major_injuries: int
+    willingness: Willingness | None
 
 
 @dataclass(frozen=True)
@@ -57,6 +59,7 @@ class CompactPlayer:
     wage_warning: str | None
     injury_proneness: int | None
     major_injuries: int
+    willingness: str | None
 
 
 @dataclass(frozen=True)
@@ -122,6 +125,11 @@ def injury_proneness(player: Player, view: View) -> int | None:
     return player.attributes["injury_proneness"] if shows_hidden_information(view) else None
 
 
+def short_willingness(player: Player, measures: Measures) -> str | None:
+    found = willingness(player, measures.pull)
+    return None if found is None else found.short()
+
+
 def describe_ratio(ratio: float | None) -> str:
     return "unknown" if ratio is None else f"{ratio:.2f}x"
 
@@ -157,6 +165,7 @@ def found(player: Player, search: PlayerSearch, measures: Measures, view: View) 
         needs_no_work_permit=needs_no_work_permit(player),
         injury_proneness=injury_proneness(player, view),
         major_injuries=major_injuries(player),
+        willingness=willingness(player, measures.pull),
     )
 
 
@@ -166,6 +175,7 @@ def compact(player: Player, measures: Measures, view: View) -> CompactPlayer:
         summary.name, summary.age, summary.club, summary.nationality, summary.positions, summary.current_ability,
         summary.potential_ability, summary.value, describe_wage(measures.wage_guide.expected(player)),
         measures.wage_guide.wage_warning(player), injury_proneness(player, view), major_injuries(player),
+        short_willingness(player, measures),
     )  # fmt: skip
 
 

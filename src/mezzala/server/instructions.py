@@ -92,6 +92,10 @@ one. The save does not record transfer or loan listing; fringe_only keeps player
 contract squad status says their club does not count on them (surplus to requirements, fringe player or
 emergency backup), the likeliest to be listed or loaned.
 
+Willingness: each player elsewhere gets a verdict (likely, possible or unlikely to agree to join) with
+reasons: a reputation well above your club's, a step down in club reputation, a stronger league, ambition, or a
+starting place he would give up. It is a guide, not FM's decision.
+
 Output: compact returns compact_players, one short row each (name, age, club, nationality, positions, ability,
 potential, value, expected wage, injury proneness and major injuries), instead of the full players list; use
 it for long searches. injury_proneness is FM's hidden 1-20 attribute ({INJURY_PRONE_FROM} or more is injury-prone);

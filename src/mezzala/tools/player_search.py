@@ -15,6 +15,7 @@ from mezzala.core.positions import PositionGroup
 from mezzala.core.roles import Role, Side
 from mezzala.core.squad import is_outside_club, wage_paid_by_club
 from mezzala.core.wages import WageGuide, wage_guide
+from mezzala.core.willingness import Pull, pull_of
 
 
 class SearchScope(StrEnum):
@@ -87,6 +88,7 @@ class Measures:
     leagues: dict[int, float]
     named_leagues: dict[int, League]
     wage_guide: WageGuide
+    pull: Pull
 
     def league_of(self, player: Player) -> League | None:
         return self.named_leagues.get(player.league_id) if player.league_id is not None else None
@@ -102,11 +104,13 @@ class Measures:
 
 
 def measures_for(snapshot: Snapshot) -> Measures:
+    levels = league_levels(snapshot.players)
     return Measures(
         snapshot,
         PeerMedians(snapshot.players, transfer_value),
         PeerMedians(snapshot.players, weekly_wage),
-        league_levels(snapshot.players),
+        levels,
         leagues(snapshot.players),
         wage_guide(snapshot),
+        pull_of(snapshot, levels),
     )

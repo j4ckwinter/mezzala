@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from mezzala.core.metrics import league_levels
 from mezzala.core.money import format_money
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, covers, primary_group
@@ -9,6 +10,7 @@ from mezzala.core.squad import is_outside_club, leaves_within
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import View, ability_text, potential_text, rating
 from mezzala.core.wages import describe_wage, wage_guide
+from mezzala.core.willingness import Pull, pull_of, willingness
 
 ABILITY_SHORTFALL_ALLOWED = 5
 GROWS_INTO_IT_MAX_AGE = 21
@@ -36,6 +38,7 @@ class Candidate:
     reasons: list[str]
     expected_wage: str
     wage_warning: str | None
+    willingness: str | None
 
 
 @dataclass(frozen=True)
@@ -89,12 +92,18 @@ def reasons(snapshot: Snapshot, target: Player, candidate: Player, similarity: f
     return found
 
 
+def short_willingness(player: Player, pull: Pull) -> str | None:
+    found = willingness(player, pull)
+    return None if found is None else found.short()
+
+
 def find_replacements(
     snapshot: Snapshot, target: Player, limits: Limits, limit: int, view: View, group: PositionGroup | None = None
 ) -> Replacements:
     position = group or primary_group(target)
     ranked: list[Candidate] = []
     wages = wage_guide(snapshot)
+    pull = pull_of(snapshot, league_levels(snapshot.players))
     for candidate in snapshot.players:
         if candidate.uid == target.uid or not is_outside_club(candidate, snapshot.club_uid):
             continue
@@ -107,7 +116,8 @@ def find_replacements(
         ranked.append(
             Candidate(summarize(candidate, view), round(score, 3), round(similarity, 3),
                       reasons(snapshot, target, candidate, similarity, view),
-                      describe_wage(wages.expected(candidate)), wages.wage_warning(candidate))
+                      describe_wage(wages.expected(candidate)), wages.wage_warning(candidate),
+                      short_willingness(candidate, pull))
         )  # fmt: skip
     ranked.sort(key=lambda candidate: candidate.score, reverse=True)
     fee_cap = "no limit" if limits.max_fee is None else format_money(limits.max_fee)
