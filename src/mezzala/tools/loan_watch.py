@@ -1,12 +1,15 @@
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
 
+from mezzala.core.budget import season_end
 from mezzala.core.players import PastPlayers, Player, Snapshot, is_same_person
+from mezzala.core.signing import months_before
 from mezzala.core.squad import owned_players, plays_for_club
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import Rating, View, ability_moved, rating_change
 
 SEASON_LOOKBACK = timedelta(days=300)
+MONTHS_IN_SEASON = 12
 FULL_MATCH_MINUTES = 90
 REGULAR_SHARE = 0.6
 SOME_GAMES_SHARE = 0.25
@@ -45,8 +48,16 @@ def loaned_out(snapshot: Snapshot) -> list[Player]:
     ]
 
 
+def season_started(snapshot: Snapshot) -> date:
+    end = season_end(snapshot)
+    if end is None:
+        return snapshot.game_date - SEASON_LOOKBACK
+    last_end = end if end < snapshot.game_date else months_before(end, MONTHS_IN_SEASON)
+    return last_end + timedelta(days=1)
+
+
 def season_games(snapshot: Snapshot) -> int:
-    started = snapshot.game_date - SEASON_LOOKBACK
+    started = season_started(snapshot)
     return sum(1 for match in snapshot.matches if match.played and started <= match.day <= snapshot.game_date)
 
 
@@ -81,13 +92,15 @@ def loan_started(player: Player, history: list[PastPlayers]) -> PastPlayers | No
     return earliest
 
 
-def verdict(time_on_pitch: str, fell: bool) -> str:
+def verdict(time_on_pitch: str, fell: bool, grew: bool) -> str:
     if time_on_pitch == "barely playing":
         return "not working: he is barely playing, so think about recalling him"
     if fell:
         return "not working: his ability has fallen since the loan began"
     if time_on_pitch == "playing regularly":
         return "working: he is getting regular football"
+    if grew:
+        return "working: he is growing, though not a regular"
     return "too early to say"
 
 
@@ -113,13 +126,15 @@ def loan_report(player: Player, history: list[PastPlayers], games: int, view: Vi
         None if gain is None else rating_change(view, gain),
         began.game_date.isoformat() if began else None,
         verdict(
-            time_on_pitch,
-            then is not None
-            and gain is not None
-            and gain < 0
-            and ability_moved(view, then.current_ability, player.current_ability),
+            time_on_pitch, visible_change(gain, then, player, view) < 0, visible_change(gain, then, player, view) > 0
         ),
     )
+
+
+def visible_change(gain: int | None, then: Player | None, now: Player, view: View) -> int:
+    if gain is None or then is None or not ability_moved(view, then.current_ability, now.current_ability):
+        return 0
+    return gain
 
 
 def loan_watch(snapshot: Snapshot, history: list[PastPlayers], view: View) -> LoanWatch:

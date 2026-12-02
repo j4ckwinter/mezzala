@@ -45,6 +45,24 @@ def test_a_loanee_who_barely_plays_is_not_working(mezzala):
     assert report["verdict"] == "not working: he is barely playing, so think about recalling him"
 
 
+def test_last_seasons_games_do_not_count_against_a_loanee(mezzala):
+    last_season = tuple(
+        Match(date(2026, 3, 1 + n), 1, MY_CLUB, "Paisley", 9, "Rivals", True, 1, 0, False, 0, 0) for n in range(20)
+    )
+    save = snapshot([*eleven(), loaned("Regular", season=stats(810, 9, 7.0))], game_date=date(2026, 9, 1),
+                    matches=(*last_season, *played(10)))  # fmt: skip
+    result = mezzala(save).result("loan_watch")
+    assert (result["season_games"], result["loans"][0]["playing_time"]) == (10, "playing regularly")
+
+
+def test_a_loanee_growing_while_in_and_out_of_the_side_is_working(mezzala):
+    rotation = loaned("Rotation", ca=90)
+    app = mezzala(season([rotation], game_date=date(2026, 8, 1)))
+    app.call("snapshot")
+    app.play_to(season([replace(rotation, current_ability=95, season=stats(400, 4, 6.8))]))
+    assert app.result("loan_watch")["loans"][0]["verdict"] == "working: he is growing, though not a regular"
+
+
 def test_a_loanee_in_and_out_of_the_side_is_too_early_to_call(mezzala):
     report = mezzala(season([loaned("Rotation", season=stats(400, 4, 6.8))])).result("loan_watch")["loans"][0]
     assert (report["playing_time"], report["verdict"]) == ("in and out of the side", "too early to say")
