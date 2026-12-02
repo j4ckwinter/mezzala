@@ -49,6 +49,7 @@ class PlayerSearch:
     min_pa: int | None
     max_fee: int | None
     max_wage: int | None
+    max_expected_wage: int | None
     free_agents_only: bool
     clubs_only: bool
     contract_ending_within_months: int | None

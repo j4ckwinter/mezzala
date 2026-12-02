@@ -201,6 +201,20 @@ def test_free_agents_pass_a_wage_cap_because_their_wage_is_still_to_agree(mezzal
     assert names(mezzala(snapshot(squad)), max_wage=5_000) == ["Free"]
 
 
+def test_an_expected_wage_cap_judges_players_by_what_they_would_ask_not_what_they_earn(mezzala):
+    squad = [player("Asks Too Much", wage=4_000), player("Asks Little", wage=3_000)]
+    app = mezzala(snapshot(squad))
+    assert names(app, max_wage=4_500) == ["Asks Too Much", "Asks Little"]
+    assert names(app, max_expected_wage=4_500) == ["Asks Little"]
+
+
+def test_the_search_description_says_which_wage_each_cap_filters_on():
+    from mezzala.server.instructions import FIND_PLAYERS_DESCRIPTION
+
+    assert "max_wage filters on the wage a player earns now" in FIND_PLAYERS_DESCRIPTION
+    assert "max_expected_wage filters on\nexpected_wage" in FIND_PLAYERS_DESCRIPTION
+
+
 def test_low_valued_peers_still_count_when_judging_value(mezzala):
     squad = [
         *peers(13, ca=105, age=25, value=40_000),

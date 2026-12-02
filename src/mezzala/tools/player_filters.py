@@ -15,6 +15,7 @@ from mezzala.core.squad import (
     not_counted_on,
     plays_for_club,
 )
+from mezzala.core.wages import amount
 from mezzala.tools.player_search import Measures, PlayerSearch, SearchScope, wage_for
 
 
@@ -88,6 +89,13 @@ def money_filters(search: PlayerSearch, measures: Measures) -> list[Filter]:
         found.append(Filter("max_fee", lambda p: p.costs_no_fee or at_most(p.value, search.max_fee)))
     if search.max_wage is not None:
         found.append(Filter("max_wage", lambda p: p.is_free_agent or at_most(wage_for(p, snapshot), search.max_wage)))
+    if search.max_expected_wage is not None:
+        found.append(
+            Filter(
+                "max_expected_wage",
+                lambda p: at_most(amount(measures.wage_guide.expected(p)), search.max_expected_wage),
+            )
+        )
     if search.max_release_clause is not None:
         found.append(
             Filter("max_release_clause", lambda p: at_most(measures.release_clause(p), search.max_release_clause))

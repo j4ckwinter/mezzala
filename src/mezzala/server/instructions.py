@@ -59,7 +59,9 @@ free agents always qualify. For elsewhere, min_ca defaults to {CA_BELOW_SQUAD_LE
 first eleven and max_age to {TARGET_MAX_AGE}; for own and former there is no floor or age limit unless given."""
 
 FIND_PLAYERS_DESCRIPTION = f"""\
-Search every player in the save with filters and a sort. Money is in pounds (max_wage weekly).
+Search every player in the save with filters and a sort. Money is in pounds, wages weekly.
+max_wage filters on the wage a player earns now (free agents always pass); max_expected_wage filters on
+expected_wage, what he is expected to ask of you, which is usually more.
 
 Sorts: "value for money" puts players valued lowest against similar players first; "above league level"
 puts players furthest above their league's first-team median CA first; "position attributes" ranks the
