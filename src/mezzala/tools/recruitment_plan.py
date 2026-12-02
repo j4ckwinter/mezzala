@@ -10,7 +10,7 @@ from mezzala.core.signing import Route, pre_contract_status, route_fee, signing_
 from mezzala.core.squad import available_squad, is_outside_club
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import View
-from mezzala.core.wages import WageGuide, amount, describe_wage, wage_guide
+from mezzala.core.wages import WageGuide, amount, describe_wage, wage_guide, with_wage_warning
 from mezzala.tools.shortlist import CLOSE_ENOUGH_ABILITY, SpendingRoom, age_limit, improves_on
 from mezzala.tools.squad_gaps import squad_gaps
 
@@ -72,7 +72,7 @@ def option(candidate: Candidate, snapshot: Snapshot, wages: WageGuide, view: Vie
         how_to_sign(candidate, snapshot),
         format_money(candidate.fee),
         describe_wage(wages.expected(player)),
-        signing_warnings(player, snapshot, candidate.route),
+        with_wage_warning(signing_warnings(player, snapshot, candidate.route), player, wages),
     )
 
 

@@ -87,3 +87,43 @@ def test_replacement_candidates_carry_the_estimate(mezzala):
     squad.append(player("Free Agent", positions=("mc",), club=None, value=None, wage=None))
     candidates = mezzala(snapshot(squad)).result("find_replacement", player="Leaving Mid")["candidates"]
     assert candidates[0]["expected_wage"] == GOING_RATE
+
+
+def wage_warning(app, name, **arguments):
+    return {f["player"]["name"]: f for f in app.result("find_players", **arguments)["players"]}[name]["wage_warning"]
+
+
+def test_a_player_paid_more_than_your_top_earner_is_flagged_as_likely_unaffordable(mezzala):
+    app = mezzala(paid_at_clubs_like_yours(player("Dear", positions=("mc",), wage=9_000)))
+    assert (
+        wage_warning(app, "Dear") == "likely unaffordable: he earns £9,000 p/w, more than your top earner's £5,000 p/w"
+    )
+
+
+def test_a_player_paid_within_your_wage_structure_is_not_flagged(mezzala):
+    app = mezzala(paid_at_clubs_like_yours(player("Fine", positions=("mc",), wage=4_500)))
+    assert wage_warning(app, "Fine") is None
+
+
+def test_a_free_agent_whose_last_wage_was_above_your_top_earner_is_flagged(mezzala):
+    star = player("Released Star", positions=("mc",), wage=35_000)
+    app = mezzala(paid_at_clubs_like_yours(star))
+    app.call("snapshot")
+    released = replace(star, club_uid=None, club_name=None, club_reputation=None, club_nation_id=None, wage=None)
+    app.play_to(replace(paid_at_clubs_like_yours(released), game_date=date(2026, 7, 2)))
+    assert wage_warning(app, "Released Star") == (
+        "likely unaffordable: he earned £35,000 p/w, more than your top earner's £5,000 p/w"
+    )
+
+
+def test_recruitment_plan_options_carry_the_wage_warning(mezzala):
+    squad = [p for p in eleven() if p.position_ratings["stc"] != 20]
+    squad += [mine("Weak Striker", positions=("stc",), ca=70, wage=3_000)]
+    squad.append(player("Dear Striker", positions=("stc",), ca=120, wage=9_000, value=100_000))
+    plans = {
+        plan["position"]: plan
+        for plan in mezzala(snapshot(squad)).result("recruitment_plan", weekly_wage_budget=50_000)["positions"]
+    }
+    assert plans["striker"]["pick"]["warnings"][0] == (
+        "likely unaffordable: he earns £9,000 p/w, more than your top earner's £3,000 p/w"
+    )

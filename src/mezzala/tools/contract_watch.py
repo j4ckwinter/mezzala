@@ -21,7 +21,7 @@ from mezzala.core.squad import (
 )
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import View
-from mezzala.core.wages import WageGuide, describe_wage, wage_guide
+from mezzala.core.wages import WageGuide, describe_wage, wage_guide, with_wage_warning
 
 KEY_PLAYER_MARGIN = 5
 
@@ -97,7 +97,7 @@ def target(
         improves_on,
         why,
         describe_wage(wages.expected(player)),
-        signing_warnings(player, snapshot, route),
+        with_wage_warning(signing_warnings(player, snapshot, route), player, wages),
     )
 
 

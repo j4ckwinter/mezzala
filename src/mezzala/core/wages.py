@@ -6,7 +6,7 @@ from mezzala.core.metrics import PeerMedians, weekly_wage
 from mezzala.core.money import format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.reach import REPUTATION_REACH
-from mezzala.core.squad import is_outside_club
+from mezzala.core.squad import is_outside_club, owned_players
 
 GOING_RATE_ABILITY_BAND = 5
 WIDER_GOING_RATE_ABILITY_BAND = 10
@@ -69,6 +69,7 @@ def last_or_current_wage(player: Player) -> int | None:
 class WageGuide:
     club_uid: int
     club_reputation: int
+    top_wage: int | None
     domestic: list[tuple[int, int]]
     similar_clubs: list[tuple[int, int]]
     peers: PeerMedians
@@ -100,6 +101,25 @@ class WageGuide:
             return WageEstimate(rate.typical, rate.source.value)
         return asked
 
+    def wage_warning(self, player: Player) -> str | None:
+        pay = last_or_current_wage(player)
+        if not is_outside_club(player, self.club_uid) or self.top_wage is None or pay is None or pay <= self.top_wage:
+            return None
+        earns = "earned" if player.is_free_agent else "earns"
+        return (
+            f"likely unaffordable: he {earns} {format_weekly_wage(pay)}, more than your top earner's "
+            f"{format_weekly_wage(self.top_wage)}"
+        )
+
+
+def with_wage_warning(warnings: list[str], player: Player, guide: WageGuide) -> list[str]:
+    warning = guide.wage_warning(player)
+    return warnings if warning is None else [warning, *warnings]
+
+
+def top_wage(snapshot: Snapshot) -> int | None:
+    return max((player.wage for player in owned_players(snapshot) if player.wage), default=None)
+
 
 def at_similar_club(player: Player, snapshot: Snapshot) -> bool:
     if player.club_reputation is None:
@@ -114,6 +134,7 @@ def wage_guide(snapshot: Snapshot) -> WageGuide:
     return WageGuide(
         snapshot.club_uid,
         snapshot.club_reputation,
+        top_wage(snapshot),
         [(p.current_ability, p.wage or 0) for p in similar if p.club_nation_id == snapshot.club_nation_id],
         [(p.current_ability, p.wage or 0) for p in similar],
         PeerMedians(snapshot.players, weekly_wage),

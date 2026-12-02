@@ -102,6 +102,7 @@ class FoundPlayer:
     value_vs_similar_players: str
     wage_vs_similar_players: str
     expected_wage: str
+    wage_warning: str | None
     above_league_level: Measure | None
     position: str
     position_attribute_score: float
@@ -121,6 +122,7 @@ class CompactPlayer:
     potential_ability: Rating
     value: str
     expected_wage: str
+    wage_warning: str | None
 
 
 @dataclass(frozen=True)
@@ -314,6 +316,7 @@ def found(player: Player, search: PlayerSearch, measures: Measures, view: View) 
         value_vs_similar_players=describe_ratio(measures.value_ratio(player)),
         wage_vs_similar_players=describe_ratio(measures.wage_ratio(player)),
         expected_wage=describe_wage(measures.wage_guide.expected(player)),
+        wage_warning=measures.wage_guide.wage_warning(player),
         above_league_level=None if excess is None else measure_change(view, round(excess, 1)),
         position=group.value,
         position_attribute_score=position_score(player, group),
@@ -328,6 +331,7 @@ def compact(player: Player, measures: Measures, view: View) -> CompactPlayer:
     return CompactPlayer(
         summary.name, summary.age, summary.club, summary.nationality, summary.positions, summary.current_ability,
         summary.potential_ability, summary.value, describe_wage(measures.wage_guide.expected(player)),
+        measures.wage_guide.wage_warning(player),
     )  # fmt: skip
 
 

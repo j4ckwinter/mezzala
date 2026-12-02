@@ -35,6 +35,7 @@ class Candidate:
     profile_similarity: float
     reasons: list[str]
     expected_wage: str
+    wage_warning: str | None
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,7 @@ def find_replacements(
         ranked.append(
             Candidate(summarize(candidate, view), round(score, 3), round(similarity, 3),
                       reasons(snapshot, target, candidate, similarity, view),
-                      describe_wage(wages.expected(candidate)))
+                      describe_wage(wages.expected(candidate)), wages.wage_warning(candidate))
         )  # fmt: skip
     ranked.sort(key=lambda candidate: candidate.score, reverse=True)
     fee_cap = "no limit" if limits.max_fee is None else format_money(limits.max_fee)
