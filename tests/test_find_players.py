@@ -2,7 +2,8 @@ from datetime import date
 
 from factory import MY_NATION, OTHER_CLUB, eleven, mine, player, snapshot
 
-from mezzala.core.players import ReleaseClause, ReleaseScope
+from mezzala.core.players import Injury, ReleaseClause, ReleaseScope
+from mezzala.core.view import View
 
 OTHER_NATION = 139
 
@@ -278,6 +279,7 @@ def test_compact_returns_one_short_row_per_player_instead_of_the_full_entries(me
         "name": "Short", "age": 25, "club": "Club 2", "nationality": "Wales", "positions": "DC",
         "current_ability": 100, "potential_ability": 110, "value": "£500k",
         "expected_wage": "about £2,500 p/w (his £2,000 p/w now plus the raise a move takes)", "wage_warning": None,
+        "injury_proneness": 10, "major_injuries": 0,
     }]  # fmt: skip
 
 
@@ -321,3 +323,17 @@ def test_a_second_position_keeps_utility_players_who_also_cover_it(mezzala):
     ]
     found = names(mezzala(snapshot(squad)), position="right back", natural_or_accomplished_at="centre back")
     assert found == ["Right Back And Centre Back"]
+
+
+def test_compact_rows_show_injury_proneness_and_major_injuries(mezzala):
+    history = (Injury(date(2025, 3, 1), "major", "in match"), Injury(date(2025, 9, 1), "slight", "in training"),
+               Injury(date(2026, 1, 1), "major", "in match"))  # fmt: skip
+    fragile = player("Fragile", injuries=history, attributes={"injury_proneness": 14})
+    row = mezzala(snapshot([fragile])).result("find_players", compact=True)["compact_players"][0]
+    assert (row["injury_proneness"], row["major_injuries"]) == (14, 2)
+
+
+def test_fog_of_war_leaves_injury_proneness_out_of_search_results(mezzala):
+    fragile = player("Fragile", attributes={"injury_proneness": 14})
+    app = mezzala(snapshot([fragile]), view=View.SPOILER_FREE)
+    assert app.result("find_players", compact=True)["compact_players"][0]["injury_proneness"] is None

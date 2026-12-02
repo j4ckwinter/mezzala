@@ -3,10 +3,15 @@ from datetime import date
 from mezzala.core.players import Player
 
 INJURY_PRONE_FROM = 14
+MAJOR_INJURY_SEVERITY = "major"
 
 
 def injury_prone(player: Player) -> bool:
     return player.attributes["injury_proneness"] >= INJURY_PRONE_FROM
+
+
+def major_injuries(player: Player) -> int:
+    return sum(1 for injury in player.injuries if injury.severity == MAJOR_INJURY_SEVERITY)
 
 
 def injured_on(player: Player, day: date) -> bool:

@@ -1,3 +1,4 @@
+from mezzala.core.availability import INJURY_PRONE_FROM
 from mezzala.core.formations import DEFAULT_FORMATION
 from mezzala.core.positions import ACCOMPLISHED_POSITION_RATING, NATURAL_POSITION_RATING
 from mezzala.core.reach import REPUTATION_REACH
@@ -91,7 +92,9 @@ contract squad status says their club does not count on them (surplus to require
 emergency backup), the likeliest to be listed or loaned.
 
 Output: compact returns compact_players, one short row each (name, age, club, nationality, positions, ability,
-potential, value, expected wage), instead of the full players list; use it for long searches.
+potential, value, expected wage, injury proneness and major injuries), instead of the full players list; use
+it for long searches. injury_proneness is FM's hidden 1-20 attribute ({INJURY_PRONE_FROM} or more is injury-prone);
+major_injuries counts the major injuries in his history.
 
 Roles: role (an FM role such as "inside forward" or "ball-playing centre-back") adds each player's role score out
 of 20 and allows sort "role fit"; side ("left" or "right") lets the score favour the foot the role wants there."""

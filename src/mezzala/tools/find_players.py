@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from mezzala.core.availability import major_injuries
 from mezzala.core.metrics import above_league
 from mezzala.core.money import format_money
 from mezzala.core.nationality import needs_no_work_permit
@@ -9,7 +10,7 @@ from mezzala.core.positions import PositionGroup, primary_group
 from mezzala.core.profile import position_score
 from mezzala.core.roles import role_score
 from mezzala.core.summary import PlayerSummary, summarize
-from mezzala.core.view import Measure, Rating, View, measure_change
+from mezzala.core.view import Measure, Rating, View, measure_change, shows_hidden_information
 from mezzala.core.wages import describe_wage
 from mezzala.tools.player_filters import in_scope, search_filters
 from mezzala.tools.player_search import Measures, PlayerSearch, SortBy, measures_for
@@ -35,6 +36,8 @@ class FoundPlayer:
     role_score: float | None
     release_clause: str
     needs_no_work_permit: bool
+    injury_proneness: int | None
+    major_injuries: int
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ class CompactPlayer:
     value: str
     expected_wage: str
     wage_warning: str | None
+    injury_proneness: int | None
+    major_injuries: int
 
 
 @dataclass(frozen=True)
@@ -101,6 +106,10 @@ def role_fit(player: Player, search: PlayerSearch) -> float | None:
     return None if search.role is None else role_score(player, search.role, search.side)
 
 
+def injury_proneness(player: Player, view: View) -> int | None:
+    return player.attributes["injury_proneness"] if shows_hidden_information(view) else None
+
+
 def describe_ratio(ratio: float | None) -> str:
     return "unknown" if ratio is None else f"{ratio:.2f}x"
 
@@ -134,6 +143,8 @@ def found(player: Player, search: PlayerSearch, measures: Measures, view: View) 
         role_score=role_fit(player, search),
         release_clause="none" if clause is None else format_money(clause),
         needs_no_work_permit=needs_no_work_permit(player),
+        injury_proneness=injury_proneness(player, view),
+        major_injuries=major_injuries(player),
     )
 
 
@@ -142,7 +153,7 @@ def compact(player: Player, measures: Measures, view: View) -> CompactPlayer:
     return CompactPlayer(
         summary.name, summary.age, summary.club, summary.nationality, summary.positions, summary.current_ability,
         summary.potential_ability, summary.value, describe_wage(measures.wage_guide.expected(player)),
-        measures.wage_guide.wage_warning(player),
+        measures.wage_guide.wage_warning(player), injury_proneness(player, view), major_injuries(player),
     )  # fmt: skip
 
 
