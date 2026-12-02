@@ -1,5 +1,5 @@
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
 
@@ -150,6 +150,18 @@ class Budget:
 
 
 @dataclass(frozen=True)
+class ClubFinances:
+    balance: int
+    transfer_budget: int
+    wage_budget_weekly: int
+    wage_payroll_weekly: int
+
+    @property
+    def needs_money(self) -> bool:
+        return self.balance < 0 or self.wage_payroll_weekly > self.wage_budget_weekly
+
+
+@dataclass(frozen=True)
 class Vacancy:
     club_uid: int
     club_name: str
@@ -210,6 +222,7 @@ class Snapshot:
     staff: tuple[StaffMember, ...] = ()
     tactics: tuple[Tactic, ...] = ()
     mentoring: tuple[MentoringGroup, ...] = ()
+    club_finances: Mapping[int, ClubFinances] = field(default_factory=dict[int, ClubFinances])
 
     def by_uid(self) -> dict[int, Player]:
         return {player.uid: player for player in self.players}

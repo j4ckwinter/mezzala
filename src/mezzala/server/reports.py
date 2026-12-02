@@ -5,6 +5,7 @@ from mezzala.core.budget import budget_warnings
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.save.career import Current
 from mezzala.save.store import FileStamp
+from mezzala.tools.bid_advice import BidAdvice
 from mezzala.tools.budget import BudgetPicture
 from mezzala.tools.compare_formations import FormationComparison
 from mezzala.tools.contract_watch import ContractWatch
@@ -253,6 +254,12 @@ class RejectedReport:
 class TacticFitReport:
     context: SaveContext
     result: TacticFit
+
+
+@dataclass(frozen=True)
+class BidAdviceReport:
+    context: SaveContext
+    result: BidAdvice
 
 
 @dataclass(frozen=True)

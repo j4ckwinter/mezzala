@@ -10,6 +10,7 @@ from mezzala.core.players import (
     ATTRIBUTE_NAMES,
     POSITION_CODES,
     Budget,
+    ClubFinances,
     Injury,
     Match,
     MentoringGroup,
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS snapshots (
     staff TEXT,
     tactics TEXT,
     mentoring TEXT,
+    club_finances TEXT,
     budget TEXT NOT NULL,
     players BLOB NOT NULL,
     UNIQUE (career, game_date)
@@ -163,6 +165,15 @@ def decode_mentoring(stored: list[Any]) -> MentoringGroup:
     return MentoringGroup(label, tuple(members))
 
 
+def encode_finances(club_uid: int, money: ClubFinances) -> list[Any]:
+    return [club_uid, money.balance, money.transfer_budget, money.wage_budget_weekly, money.wage_payroll_weekly]
+
+
+def decode_finances(stored: list[Any]) -> tuple[int, ClubFinances]:
+    club_uid, balance, transfer_budget, wage_budget, payroll = stored
+    return club_uid, ClubFinances(balance, transfer_budget, wage_budget, payroll)
+
+
 def encode_player(player: Player) -> list[Any]:
     return [
         player.uid, player.name, player.age, optional_text(player.birth_date), player.club_uid, player.club_name,
@@ -210,7 +221,7 @@ FACTS_ADDED_LATER: list[Any] = [
     None,
     None,
 ]
-CURRENT_FORMAT = 16
+CURRENT_FORMAT = 17
 MATCH_FACTS_ADDED_LATER: list[Any] = [False, 0, 0]
 COLUMNS_ADDED_LATER = {
     "club_nation_id": "INTEGER",
@@ -220,6 +231,7 @@ COLUMNS_ADDED_LATER = {
     "staff": "TEXT",
     "tactics": "TEXT",
     "mentoring": "TEXT",
+    "club_finances": "TEXT",
 }
 
 
@@ -344,7 +356,7 @@ class SnapshotStore:
             self._db.execute(
                 "INSERT INTO snapshots (career, game_date, file_mtime_ns, file_size, club_uid, club_name, "
                 "club_reputation, club_nation_id, format, budget, players, vacancies, matches, staff, tactics, "
-                "mentoring) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "mentoring, club_finances) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     career, snapshot.game_date.isoformat(), stamp.mtime_ns, stamp.size, snapshot.club_uid,
                     snapshot.club_name,
@@ -358,6 +370,7 @@ class SnapshotStore:
                     json.dumps([encode_staff(member) for member in snapshot.staff]),
                     json.dumps([encode_tactic(tactic) for tactic in snapshot.tactics]),
                     json.dumps([encode_mentoring(group) for group in snapshot.mentoring]),
+                    json.dumps([encode_finances(uid, money) for uid, money in snapshot.club_finances.items()]),
                 ),
             )  # fmt: skip
 
@@ -376,14 +389,15 @@ class SnapshotStore:
     def load(self, career: str, game_date: date) -> Snapshot:
         row = self._db.execute(
             "SELECT club_uid, club_name, club_reputation, club_nation_id, budget, players, vacancies, matches, "
-            "staff, tactics, mentoring "
+            "staff, tactics, mentoring, club_finances "
             "FROM snapshots "
             "WHERE career = ? AND game_date = ?",
             (career, game_date.isoformat()),
         ).fetchone()
         if row is None:
             raise KeyError(f"No snapshot of {career} on {game_date.isoformat()}")
-        club_uid, club_name, reputation, nation_id, budget, players, vacancies, matches, staff, tactics, mentoring = row
+        (club_uid, club_name, reputation, nation_id, budget, players, vacancies, matches, staff, tactics, mentoring,
+         finances) = row  # fmt: skip
         return Snapshot(
             game_date,
             club_uid,
@@ -397,4 +411,5 @@ class SnapshotStore:
             tuple(decode_staff(member) for member in json.loads(staff or "[]")),
             tuple(decode_tactic(tactic) for tactic in json.loads(tactics or "[]")),
             tuple(decode_mentoring(group) for group in json.loads(mentoring or "[]")),
+            dict(decode_finances(stored) for stored in json.loads(finances or "[]")),
         )

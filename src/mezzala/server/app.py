@@ -5,6 +5,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from mezzala.core.bids import Listing
 from mezzala.core.formations import Formation
 from mezzala.core.players import Snapshot
 from mezzala.core.rejections import without_rejected
@@ -27,6 +28,7 @@ from mezzala.server.parameters import (
     ClubChoice,
     FormationChoice,
     FormationChoices,
+    ListingChoice,
     PerformanceScopeChoice,
     PerformanceSortChoice,
     PositionChoice,
@@ -41,6 +43,7 @@ from mezzala.server.parameters import (
     with_formation,
 )
 from mezzala.server.reports import (
+    BidAdviceReport,
     BudgetReport,
     ContractWatchReport,
     DevelopmentCheckReport,
@@ -77,6 +80,7 @@ from mezzala.server.reports import (
     WhatChangedReport,
     save_context,
 )
+from mezzala.tools.bid_advice import bid_advice
 from mezzala.tools.budget import budget_picture
 from mezzala.tools.compare_formations import compare_formations
 from mezzala.tools.contract_watch import contract_watch
@@ -598,6 +602,21 @@ def create_server(
         current = read_current(career)
         search = PerformanceSearch(scope, sort_by, min_minutes, position, within_reach, limit)
         return PerformanceReport(save_context(current), performance(recruitable(current), search, view))
+
+    @server.tool(name="bid_advice")
+    def bid_advice_tool(
+        player: str, club: ClubChoice = None, listed: ListingChoice = Listing.UNKNOWN
+    ) -> BidAdviceReport:
+        """How to sign one player and what it will cost: the route (free agent, pre-contract or transfer), an
+        estimated asking price with an opening bid and a walk-away price (from his transfer value, contract length,
+        squad status, his club's finances and any listing you pass), any release clause, whether instalments and
+        a sell-on clause are realistic, development compensation owed for an under-24 leaving an English club at
+        the end of his contract, his expected wage, and whether he is likely to agree to join."""
+        current = read_current(career)
+        found = target_player(current.snapshot, player, club)
+        return BidAdviceReport(
+            save_context(current, found.notes), bid_advice(found.player, current.snapshot, listed, view)
+        )
 
     @server.tool(name="reject_player")
     def reject_player_tool(player: str, club: ClubChoice = None, note: str = "") -> RejectedReport:

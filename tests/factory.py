@@ -2,7 +2,7 @@ from datetime import date
 from itertools import count
 from typing import Any
 
-from mezzala.core.players import ATTRIBUTE_NAMES, POSITION_CODES, Budget, Match, Player, Snapshot, Vacancy
+from mezzala.core.players import ATTRIBUTE_NAMES, POSITION_CODES, Budget, ClubFinances, Match, Player, Snapshot, Vacancy
 
 MY_CLUB = 1
 MY_CLUB_NAME = "Paisley"
@@ -68,6 +68,7 @@ def snapshot(
     club_reputation: int = 5_000,
     vacancies: tuple[Vacancy, ...] = (),
     matches: tuple[Match, ...] = (),
+    club_finances: dict[int, ClubFinances] | None = None,
 ) -> Snapshot:
     return Snapshot(
         game_date=game_date,
@@ -79,6 +80,7 @@ def snapshot(
         players=tuple(players),
         vacancies=tuple(vacancies),
         matches=tuple(matches),
+        club_finances=club_finances or {},
     )
 
 

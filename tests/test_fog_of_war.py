@@ -15,6 +15,7 @@ from mezzala.server import create_server
 HIDDEN_NUMBERS = re.compile(r"\b(143|151|187)\b")
 ARGUMENTS = {
     "find_replacement": {"player": "Prospect"},
+    "bid_advice": {"player": "Rival Target"},
     "player_profile": {"player": "Prospect", "compare_with": "Rival Target"},
     "training_plan": {"player": "Prospect"},
     "tactic_fit": {"slots": ["GK: goalkeeper", "MC: mezzala", "STC: poacher"]},

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import fmsave
 
-from mezzala.core.players import Budget, Match, Player, ReleaseClause, ReleaseScope, Snapshot, Vacancy
+from mezzala.core.players import Budget, ClubFinances, Match, Player, ReleaseClause, ReleaseScope, Snapshot, Vacancy
 from mezzala.save.contracts import contract_end, contract_wage, moves_lined_up, renewal_offer
 from mezzala.save.labels import coded_label, label
 from mezzala.save.nations import nation_name
@@ -222,6 +222,15 @@ def latest_finances(save: fmsave.Save) -> dict[int, fmsave.FinanceMonth]:
     return latest
 
 
+def club_finances(save: fmsave.Save) -> dict[int, ClubFinances]:
+    return {
+        club_uid: ClubFinances(
+            month.balance, month.transfer_budget_remaining, month.wage_budget_weekly, month.wage_payroll_weekly
+        )
+        for club_uid, month in latest_finances(save).items()
+    }
+
+
 def is_manager_job(job: fmsave.JobVacancy) -> bool:
     return job.team_slot == 0 and job.unknown.get(VACANCY_ROLE_FIELD) == fmsave.StaffJob.MANAGER.value
 
@@ -338,4 +347,5 @@ def read_snapshot(path: Path) -> Snapshot:
                 club_staff(save, club.club_uid),
                 first_team_tactics(save, club.club_uid),
                 mentoring_groups(save, club.club_uid),
+                club_finances(save),
             )
