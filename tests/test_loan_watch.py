@@ -1,7 +1,7 @@
 from dataclasses import replace
 from datetime import date
 
-from factory import MY_CLUB, eleven, mine, snapshot
+from factory import MY_CLUB, MY_LEAGUE, eleven, mine, snapshot
 
 from mezzala.core.players import Match, SeasonStats
 from mezzala.core.view import View
@@ -13,7 +13,8 @@ def stats(minutes, starts, rating):
 
 def played(count):
     return tuple(
-        Match(date(2026, 8, 1 + n), 1, MY_CLUB, "Paisley", 9, "Rivals", True, 1, 0, False, 0, 0) for n in range(count)
+        Match(date(2026, 8, 1 + n), MY_LEAGUE, MY_CLUB, "Paisley", 9, "Rivals", True, 1, 0, False, 0, 0)
+        for n in range(count)
     )
 
 
@@ -47,10 +48,15 @@ def test_a_loanee_who_barely_plays_is_not_working(mezzala):
 
 def test_last_seasons_games_do_not_count_against_a_loanee(mezzala):
     last_season = tuple(
-        Match(date(2026, 3, 1 + n), 1, MY_CLUB, "Paisley", 9, "Rivals", True, 1, 0, False, 0, 0) for n in range(20)
+        Match(date(2026, 3, 1 + n), MY_LEAGUE, MY_CLUB, "Paisley", 9, "Rivals", True, 1, 0, False, 0, 0)
+        for n in range(20)
     )
+    friendlies = tuple(
+        Match(date(2026, 7, 1 + n), 77, MY_CLUB, "Paisley", 9, "Rivals", True, 1, 0, False, 0, 0) for n in range(5)
+    )
+    others = tuple(Match(date(2026, 8, 1 + n), MY_LEAGUE, 8, "A", 9, "B", True, 1, 0, False, 0, 0) for n in range(5))
     save = snapshot([*eleven(), loaned("Regular", season=stats(810, 9, 7.0))], game_date=date(2026, 9, 1),
-                    matches=(*last_season, *played(10)))  # fmt: skip
+                    matches=(*last_season, *friendlies, *others, *played(10)))  # fmt: skip
     result = mezzala(save).result("loan_watch")
     assert (result["season_games"], result["loans"][0]["playing_time"]) == (10, "playing regularly")
 

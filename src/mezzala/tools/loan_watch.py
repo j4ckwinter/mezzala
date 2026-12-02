@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from mezzala.core.budget import season_end
+from mezzala.core.leagues import club_league
 from mezzala.core.players import PastPlayers, Player, Snapshot, is_same_person
 from mezzala.core.signing import months_before
 from mezzala.core.squad import owned_players, plays_for_club
@@ -57,8 +58,15 @@ def season_started(snapshot: Snapshot) -> date:
 
 
 def season_games(snapshot: Snapshot) -> int:
-    started = season_started(snapshot)
-    return sum(1 for match in snapshot.matches if match.played and started <= match.day <= snapshot.game_date)
+    started, league = season_started(snapshot), club_league(snapshot)
+    return sum(
+        1
+        for match in snapshot.matches
+        if match.played
+        and match.competition_id == league
+        and snapshot.club_uid in (match.home_club_uid, match.away_club_uid)
+        and started <= match.day <= snapshot.game_date
+    )
 
 
 def playing_time(minutes: int, games: int) -> str:
@@ -141,8 +149,9 @@ def loan_watch(snapshot: Snapshot, history: list[PastPlayers], view: View) -> Lo
     games = season_games(snapshot)
     loans = sorted(loaned_out(snapshot), key=lambda player: player.current_ability, reverse=True)
     notes = [
-        f"Playing time compares his minutes this season with your first team's {games} games, as a guide to how "
-        "many his club has played. Ability change is since the first snapshot that has him at the loan club."
+        f"Playing time compares his minutes this season, in every competition, with your first team's {games} "
+        "league games, as a guide to how many his club has played. Ability change is since the first snapshot "
+        "that has him at the loan club."
     ]
     if not history:
         notes.append("There is only one snapshot, so ability changes show once the save has been read again later.")
