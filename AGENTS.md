@@ -58,7 +58,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Projected and observed growth | `src/mezzala/core/growth.py` |
 | Derived numbers: comparisons with similar players, league level, which release clause applies | `src/mezzala/core/metrics.py` |
 | Which league a club is in, and how a league is named | `src/mezzala/core/leagues.py` |
-| When the season's contracts end, who leaves and who joins by then, the wage bill and room that leaves, and when a budget may be out of date | `src/mezzala/core/budget.py` |
+| When the season's contracts end, who leaves and who joins by then, the wage bill and room that leaves; when a budget may be out of date, which finance record it comes from, who has joined or left since, and the wage room after those and lined-up moves | `src/mezzala/core/budget.py` |
 | Money units and formatting | `src/mezzala/core/money.py` |
 | What wage a player would ask of you: his wage now plus the raise a move takes (more to drop to a smaller club), a free agent's share of his last wage, never below the going rate for his ability at clubs like yours; and when his pay makes him likely unaffordable (above your top earner) | `src/mezzala/core/wages.py` |
 | A free agent's last contract: his wage and club at the latest earlier snapshot that had him at a club | `src/mezzala/core/last_contracts.py` |

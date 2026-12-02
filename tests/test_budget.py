@@ -67,3 +67,53 @@ def test_the_finance_month_survives_a_restart(mezzala):
 def test_in_the_close_season_the_outlook_is_still_this_summer(mezzala):
     june = replace(season_with_moves(), game_date=date(2026, 7, 20))
     assert mezzala(june).result("budget")["after"] == "2026-06-30"
+
+
+MAY = date(2026, 5, 1)
+
+
+def with_record(save, month=MAY):
+    return replace(save, budget=replace(save.budget, month=month))
+
+
+def test_every_answer_says_which_finance_record_the_budgets_come_from(mezzala):
+    context = mezzala(with_record(snapshot(eleven()))).call("squad").data["context"]
+    assert context["budget_as_of"] == "FM's finance record at the end of May 2026 (2026-05-31)"
+
+
+def test_the_budget_lists_moves_since_the_finance_record_and_the_wage_room_after_them(mezzala):
+    squad, seller = eleven(), mine("Sold", wage=2_000)
+    app = mezzala(with_record(snapshot([*squad, seller], game_date=date(2026, 5, 25))))
+    app.call("snapshot")
+    signing = mine("Signing", wage=3_000)
+    sold = replace(seller, club_uid=9, club_name="Buyers")
+    app.play_to(with_record(snapshot([*squad, signing, sold])))
+    picture = app.result("budget")
+    assert [(m["name"], m["reason"]) for m in picture["joined_since_record"]] == [
+        ("Signing", "joined since the record")
+    ]
+    assert [(m["name"], m["reason"]) for m in picture["left_since_record"]] == [
+        ("Sold", "left since the record, now at Buyers")
+    ]
+    assert (picture["wage_room"], picture["wage_room_after_deals"]) == ("£5,000 p/w", "£4,000 p/w")
+    assert picture["notes"][1].startswith("The budgets are out of date: 2 players have joined or left since")
+
+
+def test_without_a_snapshot_near_the_record_the_budget_says_it_cannot_tell_what_was_missed(mezzala):
+    picture = mezzala(with_record(snapshot(eleven()))).result("budget")
+    assert "has no snapshot from the month before it" in picture["notes"][1]
+
+
+def test_the_wage_room_after_deals_allows_for_moves_lined_up_in_and_out(mezzala):
+    leaving = mine("Leaving", wage=1_500, moves_lined_up=(PendingDeal(9, "Buyers", date(2026, 7, 1), None, 2_000),))
+    joiner = player("Joiner", moves_lined_up=(PendingDeal(MY_CLUB, "Paisley", date(2026, 7, 1), None, 3_000),))
+    picture = mezzala(snapshot([*eleven(), leaving, joiner])).result("budget")
+    assert [(m["name"], m["reason"]) for m in picture["moving_out"]] == [("Leaving", "moves to Buyers on 2026-07-01")]
+    assert picture["wage_room_after_deals"] == "£3,500 p/w"
+
+
+def test_the_budget_shows_what_other_clubs_pay_of_your_loaned_out_players_wages(mezzala):
+    loaned = mine("Loaned Out", wage=2_000, on_loan=True, club_uid=9, club_name="Borrowers",
+                  loan_parent_club_uid=MY_CLUB, loan_wage=1_500)  # fmt: skip
+    picture = mezzala(snapshot([*eleven(), loaned])).result("budget")
+    assert picture["loaned_out_wages_paid_by_other_clubs"] == "£1,500 p/w"

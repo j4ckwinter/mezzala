@@ -1,6 +1,16 @@
 from dataclasses import dataclass
 
-from mezzala.core.budget import WageChange, wage_outlook
+from mezzala.core.budget import (
+    SinceRecord,
+    WageChange,
+    departures,
+    describe_record,
+    loan_contributions,
+    record_end,
+    room_after_deals,
+    since_record,
+    wage_outlook,
+)
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.players import Snapshot
 
@@ -30,6 +40,12 @@ class BudgetPicture:
     arriving: list[WageMove]
     wage_bill_after: str
     wage_room_after: str
+    record: str
+    joined_since_record: list[WageMove]
+    left_since_record: list[WageMove]
+    moving_out: list[WageMove]
+    wage_room_after_deals: str
+    loaned_out_wages_paid_by_other_clubs: str
     notes: list[str]
 
 
@@ -40,10 +56,29 @@ def wage_move(change: WageChange) -> WageMove:
     )
 
 
-def budget_picture(snapshot: Snapshot) -> BudgetPicture:
+def record_notes(snapshot: Snapshot, since: SinceRecord | None) -> list[str]:
+    end = record_end(snapshot.budget)
+    if end is None or snapshot.game_date <= end:
+        return []
+    if since is None:
+        return [
+            f"The budgets are from {describe_record(snapshot.budget)}. mezzala has no snapshot from the month "
+            "before it, so it cannot tell which deals since then the budgets miss; check FM's finances screen."
+        ]
+    if not since.joined and not since.left:
+        return []
+    moves = len(since.joined) + len(since.left)
+    return [
+        f"The budgets are out of date: {moves} players have joined or left since {describe_record(snapshot.budget)}. "
+        "wage_room_after_deals allows for their wages, but the transfer budget does not include their fees."
+    ]
+
+
+def budget_picture(snapshot: Snapshot, at_record: Snapshot | None) -> BudgetPicture:
     budget = snapshot.budget
     outlook = wage_outlook(snapshot)
-    notes = [PENDING_NOTE]
+    since = None if at_record is None else since_record(snapshot, at_record)
+    notes = [PENDING_NOTE, *record_notes(snapshot, since)]
     if outlook is not None:
         notes.append(
             f"The wage room after {outlook.after.isoformat()} assumes the board keeps the wage budget at "
@@ -60,5 +95,11 @@ def budget_picture(snapshot: Snapshot) -> BudgetPicture:
         arriving=[wage_move(change) for change in outlook.arriving] if outlook else [],
         wage_bill_after=format_weekly_wage(outlook.bill if outlook else None),
         wage_room_after=format_weekly_wage(outlook.room if outlook else None),
+        record=describe_record(budget),
+        joined_since_record=[wage_move(change) for change in since.joined] if since else [],
+        left_since_record=[wage_move(change) for change in since.left] if since else [],
+        moving_out=[wage_move(change) for change in departures(snapshot)],
+        wage_room_after_deals=format_weekly_wage(room_after_deals(snapshot, since)),
+        loaned_out_wages_paid_by_other_clubs=format_weekly_wage(loan_contributions(snapshot)),
         notes=notes,
     )

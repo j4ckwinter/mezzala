@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from mezzala.core.budget import budget_warnings
+from mezzala.core.budget import budget_warnings, describe_record
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.save.career import Current
 from mezzala.save.store import FileStamp
@@ -53,6 +53,7 @@ class SaveContext:
     save_written: str
     transfer_budget: str
     wage_headroom: str
+    budget_as_of: str
     snapshots: int
     notes: list[str]
 
@@ -284,6 +285,7 @@ def save_context(current: Current, notes: list[str] | None = None) -> SaveContex
         save_written=written_at(current.written),
         transfer_budget=format_money(snapshot.budget.transfer_remaining),
         wage_headroom=format_weekly_wage(snapshot.budget.wage_headroom_weekly),
+        budget_as_of=describe_record(snapshot.budget),
         snapshots=current.snapshot_count,
         notes=[*current.notes, *budget_warnings(snapshot.budget), *(notes or [])],
     )

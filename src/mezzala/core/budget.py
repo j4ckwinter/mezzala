@@ -3,10 +3,11 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from mezzala.core.players import Budget, Player, Snapshot
+from mezzala.core.players import Budget, Player, Snapshot, is_same_person
 from mezzala.core.squad import belongs_to_club, everyone_paid, leaving_date, owned_players, wage_paid_by_club
 
 CLOSE_SEASON = timedelta(days=92)
+RECORD_SNAPSHOT_GAP = timedelta(days=31)
 
 
 @dataclass(frozen=True)
@@ -109,3 +110,82 @@ def budget_warnings(budget: Budget) -> list[str]:
         f"is {record}, so if the board has set a budget since then, it does not show yet. Check FM's finances "
         "screen before relying on it."
     ]
+
+
+def record_end(budget: Budget) -> date | None:
+    if budget.month is None:
+        return None
+    return date(budget.month.year, budget.month.month, calendar.monthrange(budget.month.year, budget.month.month)[1])
+
+
+def describe_record(budget: Budget) -> str:
+    end = record_end(budget)
+    return "unknown" if end is None else f"FM's finance record at the end of {end:%B %Y} ({end.isoformat()})"
+
+
+def snapshot_at_record(earlier: list[date], today: date, end: date | None) -> date | None:
+    if end is None or today <= end:
+        return None
+    candidates = [day for day in earlier if end - RECORD_SNAPSHOT_GAP <= day <= end]
+    return max(candidates, default=None)
+
+
+@dataclass(frozen=True)
+class SinceRecord:
+    compared_with: date
+    joined: list[WageChange]
+    left: list[WageChange]
+
+    @property
+    def wage_change(self) -> int:
+        return total(self.joined) - total(self.left)
+
+
+def paid_by_club(snapshot: Snapshot) -> dict[int, Player]:
+    return {player.uid: player for player in everyone_paid(snapshot)}
+
+
+def since_record(snapshot: Snapshot, at_record: Snapshot) -> SinceRecord:
+    now, then = paid_by_club(snapshot), paid_by_club(at_record)
+    everyone = snapshot.by_uid()
+    joined = [
+        WageChange(player, wage_paid_by_club(player, snapshot.club_uid), "joined since the record")
+        for uid, player in now.items()
+        if uid not in then or not is_same_person(then[uid], player)
+    ]
+    left: list[WageChange] = []
+    for uid, player in then.items():
+        if uid in now and is_same_person(player, now[uid]):
+            continue
+        where = everyone.get(uid)
+        club = where.club_name if where is not None and is_same_person(player, where) else None
+        reason = f"left since the record, now at {club}" if club else "left since the record"
+        left.append(WageChange(player, wage_paid_by_club(player, at_record.club_uid), reason))
+    return SinceRecord(at_record.game_date, joined, left)
+
+
+def departures(snapshot: Snapshot) -> list[WageChange]:
+    found: list[WageChange] = []
+    for player in everyone_paid(snapshot):
+        for move in player.moves_lined_up:
+            if move.club_uid != snapshot.club_uid:
+                starts = move.starts.isoformat() if move.starts else "an unknown date"
+                reason = f"moves to {move.club_name or 'another club'} on {starts}"
+                found.append(WageChange(player, wage_paid_by_club(player, snapshot.club_uid), reason))
+    return found
+
+
+def loan_contributions(snapshot: Snapshot) -> int:
+    return sum(
+        (player.wage or 0) - (wage_paid_by_club(player, snapshot.club_uid) or 0)
+        for player in owned_players(snapshot)
+        if player.on_loan and player.club_uid != snapshot.club_uid
+    )
+
+
+def room_after_deals(snapshot: Snapshot, since: SinceRecord | None) -> int | None:
+    room = snapshot.budget.wage_headroom_weekly
+    if room is None:
+        return None
+    missed = since.wage_change if since is not None else 0
+    return room - missed - total(arrivals(snapshot)) + total(departures(snapshot))

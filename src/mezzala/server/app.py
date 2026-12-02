@@ -6,6 +6,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from mezzala.core.bids import Listing
+from mezzala.core.budget import record_end, snapshot_at_record
 from mezzala.core.formations import Formation
 from mezzala.core.players import Snapshot
 from mezzala.core.rejections import without_rejected
@@ -254,9 +255,14 @@ def create_server(
         """The club's money: transfer budget left, weekly wage budget, wage bill and room, and the same after the
         season's contracts end (the commonest end date among your contracts): who leaves, who has a move lined up
         to join, and the wage bill and room that leaves. Budgets come from FM's monthly finance records, so the
-        answer names the month they are from."""
+        answer names the month they are from. It compares the squad with the snapshot nearest that record to list
+        who has joined or left since, and gives the wage room after those moves, after moves lined up in or out, and
+        what other clubs pay of your loaned-out players' wages."""
         current = read_current(career)
-        return BudgetReport(save_context(current), budget_picture(current.snapshot))
+        snapshot = current.snapshot
+        day = snapshot_at_record(career.earlier_dates(current), snapshot.game_date, record_end(snapshot.budget))
+        at_record = None if day is None else career.baseline(current, day)
+        return BudgetReport(save_context(current), budget_picture(snapshot, at_record))
 
     @server.tool(name="recruitment_plan")
     def recruitment_plan_tool(
