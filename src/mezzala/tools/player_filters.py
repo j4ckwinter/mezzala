@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 
+from mezzala.core.loans import loan_terms
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.nationality import holds_nationality, needs_no_work_permit
 from mezzala.core.players import Player, Snapshot
@@ -206,7 +207,7 @@ def league_filters(search: PlayerSearch, measures: Measures) -> list[Filter]:
     return found
 
 
-def club_filters(search: PlayerSearch, snapshot: Snapshot) -> list[Filter]:
+def club_filters(search: PlayerSearch, snapshot: Snapshot, squad_level: float) -> list[Filter]:
     found: list[Filter] = []
     if search.fringe_only:
         found.append(Filter("fringe_only", not_counted_on))
@@ -214,6 +215,13 @@ def club_filters(search: PlayerSearch, snapshot: Snapshot) -> list[Filter]:
         found.append(Filter("reserves_only", lambda p: p.first_team is False))
     if search.bigger_clubs_only:
         found.append(Filter("bigger_clubs_only", lambda p: at_least(p.club_reputation, snapshot.club_reputation + 1)))
+    if search.loan_realistic:
+        found.append(
+            Filter(
+                "loan_realistic",
+                lambda p: is_outside_club(p, snapshot.club_uid) and loan_terms(p, squad_level).realistic,
+            )
+        )
     if search.within_reach and search.scope is not SearchScope.OWN:
         found.append(Filter("within_reach", lambda p: within_reach(p, snapshot)))
     return found
@@ -226,5 +234,5 @@ def search_filters(search: PlayerSearch, measures: Measures) -> list[Filter]:
         *money_filters(search, measures),
         *contract_filters(search, snapshot),
         *league_filters(search, measures),
-        *club_filters(search, snapshot),
+        *club_filters(search, snapshot, measures.squad_level),
     ]

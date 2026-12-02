@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from mezzala.core.availability import major_injuries
+from mezzala.core.loans import LoanTerms, loan_terms
 from mezzala.core.metrics import above_league
 from mezzala.core.money import format_money
 from mezzala.core.nationality import needs_no_work_permit
@@ -43,6 +44,7 @@ class FoundPlayer:
     injury_proneness: int | None
     major_injuries: int
     willingness: Willingness | None
+    loan_terms: LoanTerms | None
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,7 @@ class CompactPlayer:
     injury_proneness: int | None
     major_injuries: int
     willingness: str | None
+    loan_terms: str | None
 
 
 @dataclass(frozen=True)
@@ -166,16 +169,18 @@ def found(player: Player, search: PlayerSearch, measures: Measures, view: View) 
         injury_proneness=injury_proneness(player, view),
         major_injuries=major_injuries(player),
         willingness=willingness(player, measures.pull),
+        loan_terms=loan_terms(player, measures.squad_level) if search.loan_realistic else None,
     )
 
 
-def compact(player: Player, measures: Measures, view: View) -> CompactPlayer:
+def compact(player: Player, search: PlayerSearch, measures: Measures, view: View) -> CompactPlayer:
     summary = summarize(player, view)
     return CompactPlayer(
         summary.name, summary.age, summary.club, summary.nationality, summary.positions, summary.current_ability,
         summary.potential_ability, summary.value, describe_wage(measures.wage_guide.expected(player)),
         measures.wage_guide.wage_warning(player), injury_proneness(player, view), major_injuries(player),
         short_willingness(player, measures),
+        loan_terms(player, measures.squad_level).short() if search.loan_realistic else None,
     )  # fmt: skip
 
 
@@ -221,7 +226,7 @@ def find_players(snapshot: Snapshot, search: PlayerSearch, view: View) -> FoundP
     misses = near_misses(candidates, filters) if len(matched) < NEAR_MISSES_BELOW else []
     shown = matched[: search.limit]
     if search.compact:
-        rows = [compact(p, measures, view) for p in shown]
+        rows = [compact(p, search, measures, view) for p in shown]
         return FoundPlayers(len(matched), search.sort_by.value, [], rows, misses)
     full = [found(p, search, measures, view) for p in shown]
     return FoundPlayers(len(matched), search.sort_by.value, full, [], misses)

@@ -13,7 +13,7 @@ from mezzala.core.metrics import (
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup
 from mezzala.core.roles import Role, Side
-from mezzala.core.squad import is_outside_club, wage_paid_by_club
+from mezzala.core.squad import is_outside_club, squad_level, wage_paid_by_club
 from mezzala.core.wages import WageGuide, wage_guide
 from mezzala.core.willingness import Pull, pull_of
 
@@ -67,6 +67,7 @@ class PlayerSearch:
     reserves_only: bool
     bigger_clubs_only: bool
     within_reach: bool
+    loan_realistic: bool
     sort_by: SortBy
     limit: int
     compact: bool
@@ -89,6 +90,7 @@ class Measures:
     named_leagues: dict[int, League]
     wage_guide: WageGuide
     pull: Pull
+    squad_level: float
 
     def league_of(self, player: Player) -> League | None:
         return self.named_leagues.get(player.league_id) if player.league_id is not None else None
@@ -113,4 +115,5 @@ def measures_for(snapshot: Snapshot) -> Measures:
         leagues(snapshot.players),
         wage_guide(snapshot),
         pull_of(snapshot, levels),
+        squad_level(snapshot),
     )

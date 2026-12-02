@@ -1,5 +1,6 @@
 from mezzala.core.availability import INJURY_PRONE_FROM
 from mezzala.core.formations import DEFAULT_FORMATION
+from mezzala.core.loans import ROTATION_BELOW_SQUAD_LEVEL
 from mezzala.core.positions import ACCOMPLISHED_POSITION_RATING, NATURAL_POSITION_RATING
 from mezzala.core.reach import REPUTATION_REACH
 from mezzala.core.signing import PRE_CONTRACT_MONTHS
@@ -91,6 +92,12 @@ within {PRE_CONTRACT_MONTHS} months to the day; players on loan or at clubs in y
 one. The save does not record transfer or loan listing; fringe_only keeps players whose
 contract squad status says their club does not count on them (surplus to requirements, fringe player or
 emergency backup), the likeliest to be listed or loaned.
+
+Loans: loan_realistic keeps players another club would loan you on terms you can meet, and adds loan_terms:
+the playing time his club would want promised (regular starter for a breakthrough prospect, backup for a
+player it does not count on, rotation otherwise) against where he would be with you (a regular starter at or
+above your best eleven's median CA, rotation within {ROTATION_BELOW_SQUAD_LEVEL} of it). Players his club
+counts on (star, important, regular starter) are not available.
 
 Willingness: each player elsewhere gets a verdict (likely, possible or unlikely to agree to join) with
 reasons: a reputation well above your club's, a step down in club reputation, a stronger league, ambition, or a
