@@ -64,6 +64,8 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Finding a player by name, and which of several players with the same name is the likeliest | `src/mezzala/core/lookup.py` |
 | Which players recruitment answers leave out because they were rejected, and when one is worth another try | `src/mezzala/core/rejections.py` |
 | Each tool's rules | `src/mezzala/tools/`, one module per tool |
+| What a player search (find_players) asks for, and the measures it ranks and filters by | `src/mezzala/tools/player_search.py` |
+| Which filters a player search applies, each named for its parameter | `src/mezzala/tools/player_filters.py` |
 | Registering each tool: its name, parameters and which tool function answers it | `src/mezzala/server/app.py` |
 | What Claude is told about mezzala, and tool descriptions built from constants | `src/mezzala/server/instructions.py` |
 | Parameter types and defaults, reading the save for a call, and the errors a call can raise | `src/mezzala/server/parameters.py` |

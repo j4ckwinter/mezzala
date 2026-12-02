@@ -83,7 +83,7 @@ from mezzala.tools.contract_watch import contract_watch
 from mezzala.tools.development_check import CheckScope, development_check
 from mezzala.tools.development_plan import development_plan
 from mezzala.tools.dressing_room import dressing_room
-from mezzala.tools.find_players import PlayerSearch, SearchScope, SortBy, find_players
+from mezzala.tools.find_players import find_players
 from mezzala.tools.fitness import fitness
 from mezzala.tools.league_comparison import league_comparison
 from mezzala.tools.league_values import league_values
@@ -91,6 +91,7 @@ from mezzala.tools.next_job import next_job
 from mezzala.tools.next_opponent import next_opponent
 from mezzala.tools.performance import PerformanceScope, PerformanceSearch, PerformanceSort, performance
 from mezzala.tools.player_profile import player_profiles
+from mezzala.tools.player_search import PlayerSearch, SearchScope, SortBy
 from mezzala.tools.positional_fit import positional_fit
 from mezzala.tools.recruitment_plan import recruitment_plan
 from mezzala.tools.regen_intake import regen_intake

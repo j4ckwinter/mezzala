@@ -1,92 +1,18 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import date
-from enum import StrEnum
 
-from mezzala.core.leagues import League, leagues
-from mezzala.core.metrics import (
-    PeerMedians,
-    above_league,
-    league_levels,
-    market_value,
-    release_clause_for,
-    transfer_value,
-    weekly_wage,
-)
+from mezzala.core.metrics import above_league
 from mezzala.core.money import format_money
-from mezzala.core.nationality import holds_nationality, needs_no_work_permit
+from mezzala.core.nationality import needs_no_work_permit
 from mezzala.core.players import Player, Snapshot
-from mezzala.core.positions import Fit, PositionGroup, covers, fit, primary_group
+from mezzala.core.positions import PositionGroup, primary_group
 from mezzala.core.profile import position_score
-from mezzala.core.reach import within_reach
-from mezzala.core.roles import Role, Side, role_score
-from mezzala.core.signing import can_sign_on_pre_contract
-from mezzala.core.squad import (
-    belongs_to_club,
-    contract_ends_within,
-    is_outside_club,
-    leaves_within,
-    not_counted_on,
-    plays_for_club,
-    wage_paid_by_club,
-)
+from mezzala.core.roles import role_score
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import Measure, Rating, View, measure_change
-from mezzala.core.wages import WageGuide, describe_wage, wage_guide
-
-
-class SearchScope(StrEnum):
-    ELSEWHERE = "elsewhere"
-    OWN = "own"
-    EVERYONE = "everyone"
-
-
-class SortBy(StrEnum):
-    CURRENT_ABILITY = "current ability"
-    POTENTIAL_ABILITY = "potential ability"
-    HEADROOM = "headroom"
-    VALUE_FOR_MONEY = "value for money"
-    ABOVE_LEAGUE = "above league level"
-    POSITION_ATTRIBUTES = "position attributes"
-    CHEAPEST = "cheapest"
-    LOWEST_RELEASE_CLAUSE = "lowest release clause"
-    YOUNGEST = "youngest"
-    MOST_OVERPAID = "most overpaid"
-    ROLE_FIT = "role fit"
-
-
-@dataclass(frozen=True)
-class PlayerSearch:
-    scope: SearchScope
-    position: PositionGroup | None
-    natural_only: bool
-    min_age: int | None
-    max_age: int | None
-    min_ca: int | None
-    max_ca: int | None
-    min_pa: int | None
-    max_fee: int | None
-    max_wage: int | None
-    free_agents_only: bool
-    clubs_only: bool
-    contract_ending_within_months: int | None
-    pre_contract_only: bool
-    max_release_clause: int | None
-    youth_contract_only: bool
-    nationality: str | None
-    work_permit_free_only: bool
-    country: str | None
-    division_level: int | None
-    league: str | None
-    fringe_only: bool
-    reserves_only: bool
-    bigger_clubs_only: bool
-    within_reach: bool
-    sort_by: SortBy
-    limit: int
-    compact: bool
-    role: Role | None
-    side: Side | None
+from mezzala.core.wages import describe_wage
+from mezzala.tools.player_filters import in_scope, search_filters
+from mezzala.tools.player_search import Measures, PlayerSearch, SortBy, measures_for
 
 
 @dataclass(frozen=True)
@@ -131,121 +57,6 @@ class FoundPlayers:
     sorted_by: str
     players: list[FoundPlayer]
     compact_players: list[CompactPlayer]
-
-
-@dataclass(frozen=True)
-class Measures:
-    snapshot: Snapshot
-    values: PeerMedians
-    wages: PeerMedians
-    leagues: dict[int, float]
-    named_leagues: dict[int, League]
-    wage_guide: WageGuide
-
-    def league_of(self, player: Player) -> League | None:
-        return self.named_leagues.get(player.league_id) if player.league_id is not None else None
-
-    def value_ratio(self, player: Player) -> float | None:
-        return self.values.ratio_of(market_value(player), player)
-
-    def wage_ratio(self, player: Player) -> float | None:
-        return self.wages.ratio_of(wage_for(player, self.snapshot), player)
-
-    def release_clause(self, player: Player) -> int | None:
-        return release_clause_for(player, self.snapshot.club_nation_id, self.snapshot.game_date)
-
-
-def in_scope(player: Player, snapshot: Snapshot, scope: SearchScope) -> bool:
-    match scope:
-        case SearchScope.ELSEWHERE:
-            return is_outside_club(player, snapshot.club_uid)
-        case SearchScope.OWN:
-            return plays_for_club(player, snapshot.club_uid) or belongs_to_club(player, snapshot.club_uid)
-        case SearchScope.EVERYONE:
-            return True
-
-
-def plays_there(player: Player, group: PositionGroup, natural_only: bool) -> bool:
-    return fit(player, group) is Fit.NATURAL if natural_only else covers(player, group)
-
-
-def at_most(amount: int | None, limit: int | None) -> bool:
-    return limit is None or (amount is not None and amount <= limit)
-
-
-def at_least(amount: int | None, limit: int | None) -> bool:
-    return limit is None or (amount is not None and amount >= limit)
-
-
-def matches_profile(player: Player, search: PlayerSearch) -> bool:
-    return (
-        (search.position is None or plays_there(player, search.position, search.natural_only))
-        and at_least(player.age, search.min_age)
-        and at_most(player.age, search.max_age)
-        and at_least(player.current_ability, search.min_ca)
-        and at_most(player.current_ability, search.max_ca)
-        and at_least(player.potential_ability, search.min_pa)
-        and (search.nationality is None or holds_nationality(player, search.nationality))
-        and (not search.work_permit_free_only or needs_no_work_permit(player))
-    )
-
-
-def ending(player: Player, snapshot: Snapshot, months: int) -> date | None:
-    if is_outside_club(player, snapshot.club_uid):
-        return contract_ends_within(player, snapshot.game_date, months)
-    return leaves_within(player, snapshot.club_uid, snapshot.game_date, months)
-
-
-def wage_for(player: Player, snapshot: Snapshot) -> int | None:
-    if is_outside_club(player, snapshot.club_uid):
-        return player.wage
-    return wage_paid_by_club(player, snapshot.club_uid)
-
-
-def matches_market(player: Player, search: PlayerSearch, measures: Measures) -> bool:
-    snapshot = measures.snapshot
-    if search.free_agents_only and not player.is_free_agent:
-        return False
-    if search.clubs_only and player.is_free_agent:
-        return False
-    if search.max_fee is not None and not player.costs_no_fee and not at_most(player.value, search.max_fee):
-        return False
-    if not player.is_free_agent and not at_most(wage_for(player, snapshot), search.max_wage):
-        return False
-    if search.contract_ending_within_months is not None and (
-        player.is_free_agent or ending(player, snapshot, search.contract_ending_within_months) is None
-    ):
-        return False
-    if search.pre_contract_only and not can_sign_on_pre_contract(player, snapshot.game_date):
-        return False
-    if search.max_release_clause is not None and not at_most(
-        measures.release_clause(player), search.max_release_clause
-    ):
-        return False
-    if search.youth_contract_only and player.youth_contract is not True:
-        return False
-    if not in_league(player, search, measures):
-        return False
-    if search.fringe_only and not not_counted_on(player):
-        return False
-    if search.reserves_only and player.first_team is not False:
-        return False
-    if search.bigger_clubs_only and not at_least(player.club_reputation, snapshot.club_reputation + 1):
-        return False
-    return not (search.within_reach and search.scope is not SearchScope.OWN and not within_reach(player, snapshot))
-
-
-def same_words(text: str | None, wanted: str) -> bool:
-    return text is not None and text.casefold() == wanted.strip().casefold()
-
-
-def in_league(player: Player, search: PlayerSearch, measures: Measures) -> bool:
-    league = measures.league_of(player)
-    if search.country is not None and not same_words(player.club_country, search.country):
-        return False
-    if search.division_level is not None and (league is None or league.division_level != search.division_level):
-        return False
-    return search.league is None or (league is not None and search.league.casefold() in league.name.casefold())
 
 
 def group_for(player: Player, search: PlayerSearch) -> PositionGroup:
@@ -336,20 +147,12 @@ def compact(player: Player, measures: Measures, view: View) -> CompactPlayer:
 
 
 def find_players(snapshot: Snapshot, search: PlayerSearch, view: View) -> FoundPlayers:
-    measures = Measures(
-        snapshot,
-        PeerMedians(snapshot.players, transfer_value),
-        PeerMedians(snapshot.players, weekly_wage),
-        league_levels(snapshot.players),
-        leagues(snapshot.players),
-        wage_guide(snapshot),
-    )
+    measures = measures_for(snapshot)
+    filters = search_filters(search, measures)
     matched = [
         player
         for player in snapshot.players
-        if in_scope(player, snapshot, search.scope)
-        and matches_profile(player, search)
-        and matches_market(player, search, measures)
+        if in_scope(player, snapshot, search.scope) and all(check.passes(player) for check in filters)
     ]
     matched.sort(key=sort_key(search.sort_by, search, measures))
     shown = matched[: search.limit]

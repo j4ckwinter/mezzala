@@ -16,8 +16,8 @@ from mezzala.save.career import Career, Current
 from mezzala.save.reader import UnreadableSave
 from mezzala.server.reports import SaveContext, save_context
 from mezzala.tools.development_check import CheckScope
-from mezzala.tools.find_players import SearchScope, SortBy
 from mezzala.tools.performance import PerformanceScope, PerformanceSort
+from mezzala.tools.player_search import SearchScope, SortBy
 from mezzala.tools.risers import RiserScope
 
 DEFAULT_LIMIT = 10
