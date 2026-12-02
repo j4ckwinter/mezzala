@@ -35,7 +35,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Nation names for FM's nation database ids. The save stores none, so `src/mezzala/data/nations.csv` names each id from the clubs the save lists for that nation | `src/mezzala/save/nations.py` |
 | Which save sections may fail to read without failing the snapshot | `src/mezzala/save/sections.py` |
 | Where FM27 keeps saves, and which one is used by default | `src/mezzala/save/saves.py` |
-| When a new snapshot is taken, and which earlier snapshot a tool compares with | `src/mezzala/save/career.py` |
+| When a new snapshot is taken, how long to wait for a save FM is still writing, and which earlier snapshot a tool compares with | `src/mezzala/save/career.py` |
 | How snapshots are stored | `src/mezzala/save/store.py` |
 | How the watchlist is stored | `src/mezzala/save/watchlist.py` |
 | How rejected players are stored | `src/mezzala/save/rejections.py` |

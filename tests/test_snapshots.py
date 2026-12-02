@@ -48,6 +48,41 @@ def test_an_unreadable_save_falls_back_to_the_last_snapshot(mezzala):
     assert "using the snapshot from 2026-06-29" in report["context"]["notes"][0]
 
 
+def test_a_save_fm_is_still_writing_is_read_once_it_settles(mezzala):
+    app = mezzala(snapshot(eleven()))
+    app.call("snapshot")
+    app.save.write(snapshot(eleven(), game_date=date(2026, 9, 1)))
+    app.save.failing = fmsave.CorruptSaveError("the save directory is missing")
+    app.save.failures_left = 2
+    context = app.call("snapshot").data["context"]
+    assert (context["game_date"], context["notes"]) == ("2026-09-01", [])
+    assert len(app.save.waited) == 2
+
+
+def test_a_save_still_being_written_after_the_retries_says_the_cache_is_used(mezzala):
+    app = mezzala(snapshot(eleven()))
+    app.call("snapshot")
+    app.save.version += 1
+    app.save.failing = fmsave.CorruptSaveError("the save directory is missing")
+    notes = app.call("snapshot").data["context"]["notes"]
+    assert notes == [
+        "FM was still writing the save, so mezzala is using the snapshot from 2026-06-29; ask again once the "
+        "game has finished saving."
+    ]
+
+
+def test_a_save_that_can_never_be_read_is_not_waited_on(mezzala):
+    from mezzala.save.reader import UnreadableSave
+
+    app = mezzala(snapshot(eleven()))
+    app.call("snapshot")
+    app.save.version += 1
+    app.save.failing = UnreadableSave("no managed club")
+    notes = app.call("snapshot").data["context"]["notes"]
+    assert app.save.waited == []
+    assert notes == ["Could not read the save (no managed club); using the snapshot from 2026-06-29."]
+
+
 def test_an_unreadable_first_save_is_reported(mezzala):
     app = mezzala(snapshot(eleven()))
     app.save.failing = fmsave.CorruptSaveError("half written")

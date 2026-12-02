@@ -28,6 +28,8 @@ class FakeSave:
     version: int = 0
     reads: int = 0
     failing: Exception | None = None
+    failures_left: int | None = None
+    waited: list[float] = field(default_factory=list[float])
     read_seconds: float = 0.0
     missing: set[Path] = field(default_factory=set[Path])
     no_saves: bool = False
@@ -40,7 +42,9 @@ class FakeSave:
     def read(self, _: Path) -> Snapshot:
         self.reads += 1
         time.sleep(self.read_seconds)
-        if self.failing is not None:
+        if self.failing is not None and self.failures_left != 0:
+            if self.failures_left is not None:
+                self.failures_left -= 1
             raise self.failing
         assert self.snapshot is not None
         return self.snapshot
@@ -54,6 +58,9 @@ class FakeSave:
         if path in self.missing:
             raise FileNotFoundError(f"{path.name} is being rewritten")
         return FileStamp(self.version, 1)
+
+    def wait(self, seconds: float) -> None:
+        self.waited.append(seconds)
 
 
 @dataclass(frozen=True)
@@ -74,7 +81,7 @@ class Mezzala:
 
     def another_server(self) -> "Mezzala":
         store = SnapshotStore(self.database)
-        career = Career(self.save.locate, store, self.save.read, self.save.stamp)
+        career = Career(self.save.locate, store, self.save.read, self.save.stamp, self.save.wait)
         return Mezzala(
             self.save, career, self.database, WatchlistStore(self.database), RejectionStore(self.database), self.view
         )
@@ -113,7 +120,7 @@ def mezzala(tmp_path: Path) -> Callable[..., Mezzala]:
         save = FakeSave()
         save.write(first)
         database = tmp_path / "snapshots.db"
-        career = Career(save.locate, SnapshotStore(database), save.read, save.stamp)
+        career = Career(save.locate, SnapshotStore(database), save.read, save.stamp, save.wait)
         return Mezzala(save, career, database, WatchlistStore(database), RejectionStore(database), view)
 
     return start

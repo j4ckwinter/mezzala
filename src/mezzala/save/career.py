@@ -1,4 +1,5 @@
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
@@ -12,6 +13,9 @@ from mezzala.save.store import FileStamp, SnapshotStore
 
 CACHED_SNAPSHOTS = 2
 MAX_HISTORY_SNAPSHOTS = 12
+SAVE_READ_ATTEMPTS = 4
+SAVE_SETTLE_SECONDS = 2.0
+SIGNS_OF_A_SAVE_BEING_WRITTEN = (fmsave.CorruptSaveError, fmsave.SaveChangedError, OSError)
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,15 @@ def spread(dates: list[date], count: int) -> list[date]:
     return sorted({dates[round(step * last / (count - 1))] for step in range(count)})
 
 
+def fallback_note(error: Exception, latest: date) -> str:
+    if isinstance(error, SIGNS_OF_A_SAVE_BEING_WRITTEN):
+        return (
+            f"FM was still writing the save, so mezzala is using the snapshot from {latest.isoformat()}; "
+            "ask again once the game has finished saving."
+        )
+    return f"Could not read the save ({error}); using the snapshot from {latest.isoformat()}."
+
+
 def file_stamp(path: Path) -> FileStamp:
     stat = path.stat()
     return FileStamp(stat.st_mtime_ns, stat.st_size)
@@ -43,11 +56,13 @@ class Career:
         store: SnapshotStore,
         read: Callable[[Path], Snapshot],
         stamp: Callable[[Path], FileStamp] = file_stamp,
+        wait: Callable[[float], None] = time.sleep,
     ) -> None:
         self._locate = locate
         self._store = store
         self._read = read
         self._stamp = stamp
+        self._wait = wait
         self._loaded: dict[int, Snapshot] = {}
         self._last_path: Path | None = None
         self._lock = threading.Lock()
@@ -92,6 +107,20 @@ class Career:
             return last
         return located
 
+    def _read_once(self, path: Path, career: str, latest: date | None) -> tuple[Snapshot, FileStamp]:
+        stamp = self._stamp(path)
+        if latest is not None and self._store.latest_stamp(career) == stamp:
+            return self._load(career, latest), stamp
+        return self._refresh(path, career, stamp), stamp
+
+    def _read_settled(self, path: Path, career: str, latest: date | None) -> tuple[Snapshot, FileStamp]:
+        for _ in range(SAVE_READ_ATTEMPTS - 1):
+            try:
+                return self._read_once(path, career, latest)
+            except SIGNS_OF_A_SAVE_BEING_WRITTEN:
+                self._wait(SAVE_SETTLE_SECONDS)
+        return self._read_once(path, career, latest)
+
     def _current(self) -> Current:
         path = self._choose_save()
         career = str(path.resolve())
@@ -99,17 +128,12 @@ class Career:
         latest = self._store.latest_date(career)
         written: FileStamp | None = None
         try:
-            stamp = self._stamp(path)
-            if latest is not None and self._store.latest_stamp(career) == stamp:
-                snapshot = self._load(career, latest)
-            else:
-                snapshot = self._refresh(path, career, stamp)
-            written = stamp
+            snapshot, written = self._read_settled(path, career, latest)
         except (fmsave.FmsaveError, UnreadableSave, OSError) as error:
             if latest is None:
                 raise
             snapshot = self._load(career, latest)
-            notes.append(f"Could not read the save ({error}); using the snapshot from {latest.isoformat()}.")
+            notes.append(fallback_note(error, latest))
         self._last_path = path
         earlier = [day for day in self._store.dates(career) if day < snapshot.game_date]
         return Current(path, career, snapshot, len(earlier) + 1, notes, written)
