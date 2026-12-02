@@ -89,15 +89,14 @@ def listing_factor(listing: Listing) -> Factor | None:
 
 
 def fee_estimate(
-    player: Player, value: int, today: date, finances: ClubFinances | None, listing: Listing
+    player: Player, value: int, today: date, seller: str, finances: ClubFinances | None, listing: Listing
 ) -> FeeEstimate:
-    club = player.club_name or "his club"
     factors = [
         found
         for found in (
             contract_factor(player, today),
             status_factor(player),
-            need_factor(club, finances),
+            need_factor(seller, finances),
             listing_factor(listing),
         )
         if found is not None

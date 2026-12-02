@@ -9,7 +9,7 @@ from mezzala.core.bids import Listing
 from mezzala.core.budget import record_end, snapshot_at_record
 from mezzala.core.formations import Formation
 from mezzala.core.money import format_weekly_wage
-from mezzala.core.players import RejectedPlayer, RejectionReason, Snapshot
+from mezzala.core.players import PastPlayers, RejectedPlayer, RejectionReason, Snapshot
 from mezzala.core.rejections import WAGE_REJECTIONS_BEFORE_TIGHTENING, joined_club, tightened_wage_cap, without_rejected
 from mezzala.core.roles import UnknownRole, find_role
 from mezzala.core.slots import BadSlot, parse_slot
@@ -96,7 +96,7 @@ from mezzala.tools.find_players import find_players
 from mezzala.tools.fitness import fitness
 from mezzala.tools.league_comparison import league_comparison
 from mezzala.tools.league_values import league_values
-from mezzala.tools.loan_watch import loan_watch, loaned_out_uids
+from mezzala.tools.loan_watch import any_still_on_loan, loan_watch, loaned_out_uids
 from mezzala.tools.next_job import next_job
 from mezzala.tools.next_opponent import next_opponent
 from mezzala.tools.performance import PerformanceScope, PerformanceSearch, PerformanceSort, performance
@@ -134,7 +134,7 @@ def create_server(
         return [entry for entry in entries if entry not in joined], joined
 
     def recruitable(current: Current) -> Snapshot:
-        return without_rejected(current.snapshot, live_rejections(current)[0])
+        return without_rejected(current.snapshot, rejections.entries(current.career))
 
     def rejected_now(current: Current) -> RejectedList:
         entries, joined = live_rejections(current)
@@ -145,7 +145,9 @@ def create_server(
     def wage_cap(current: Current, asked: float | None) -> tuple[int | None, list[str]]:
         if asked is not None:
             return optional_stored(asked), []
-        cap = tightened_wage_cap(live_rejections(current)[0], top_wage(current.snapshot))
+        entries = rejections.entries(current.career)
+        still_out = [entry for entry in entries if entry not in joined_club(entries, current.snapshot)]
+        cap = tightened_wage_cap(still_out, top_wage(current.snapshot))
         if cap is None:
             return None, []
         return cap, [
@@ -528,7 +530,16 @@ def create_server(
         ability change since the first snapshot at the loan club, with a verdict (working, not working, or too early
         to say)."""
         current = read_current(career)
-        history = career.past_players(current, loaned_out_uids(current.snapshot))
+        uids = loaned_out_uids(current.snapshot)
+        history: list[PastPlayers] = []
+        for day in reversed(career.earlier_dates(current)):
+            earlier = career.baseline(current, day)
+            if earlier is None:
+                break
+            found = PastPlayers(day, {p.uid: p for p in earlier.players if p.uid in uids})
+            history.insert(0, found)
+            if not any_still_on_loan(found, current.snapshot):
+                break
         return LoanWatchReport(save_context(current), loan_watch(current.snapshot, history, view))
 
     @server.tool(name="sell_high")

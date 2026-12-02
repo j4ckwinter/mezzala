@@ -66,7 +66,7 @@ def test_a_save_still_being_written_after_the_retries_says_the_cache_is_used(mez
     app.save.failing = fmsave.CorruptSaveError("the save directory is missing")
     notes = app.call("snapshot").data["context"]["notes"]
     assert notes == [
-        "FM was still writing the save, so mezzala is using the snapshot from 2026-06-29; ask again once the "
+        "FM may still be writing the save, so mezzala is using the snapshot from 2026-06-29; ask again once the "
         "game has finished saving."
     ]
 

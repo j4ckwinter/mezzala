@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from statistics import median
 
@@ -73,8 +73,17 @@ class WageGuide:
     domestic: list[tuple[int, int]]
     similar_clubs: list[tuple[int, int]]
     peers: PeerMedians
+    going_rates: dict[tuple[int, int, int], GoingRate | None] = field(
+        default_factory=dict[tuple[int, int, int], GoingRate | None]
+    )
 
     def going_rate(self, player: Player) -> GoingRate | None:
+        key = (player.current_ability, player.age, player.potential_ability)
+        if key not in self.going_rates:
+            self.going_rates[key] = self.find_going_rate(player)
+        return self.going_rates[key]
+
+    def find_going_rate(self, player: Player) -> GoingRate | None:
         searches = (
             (self.domestic, GOING_RATE_ABILITY_BAND, GoingRateSource.DOMESTIC),
             (self.domestic, WIDER_GOING_RATE_ABILITY_BAND, GoingRateSource.DOMESTIC),
@@ -102,14 +111,20 @@ class WageGuide:
         return asked
 
     def wage_warning(self, player: Player) -> str | None:
-        pay = last_or_current_wage(player)
-        if not is_outside_club(player, self.club_uid) or self.top_wage is None or pay is None or pay <= self.top_wage:
+        if not is_outside_club(player, self.club_uid) or self.top_wage is None:
             return None
-        earns = "earned" if player.is_free_agent else "earns"
-        return (
-            f"likely unaffordable: he {earns} {format_weekly_wage(pay)}, more than your top earner's "
-            f"{format_weekly_wage(self.top_wage)}"
-        )
+        top = format_weekly_wage(self.top_wage)
+        if player.is_free_agent:
+            asked = asked_as_free_agent(player)
+            if asked is None or asked.amount <= self.top_wage:
+                return None
+            return (
+                f"likely unaffordable: he earned {format_weekly_wage(last_or_current_wage(player))} and should ask "
+                f"about {format_weekly_wage(asked.amount)}, more than your top earner's {top}"
+            )
+        if player.wage is None or player.wage <= self.top_wage:
+            return None
+        return f"likely unaffordable: he earns {format_weekly_wage(player.wage)}, more than your top earner's {top}"
 
 
 def with_wage_warning(warnings: list[str], player: Player, guide: WageGuide) -> list[str]:

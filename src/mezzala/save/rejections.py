@@ -42,7 +42,8 @@ class RejectionStore:
             self._db.execute(
                 "INSERT INTO rejected (career, uid, birth_date, name, added_on, note, reason) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?) "
-                "ON CONFLICT (career, uid) DO UPDATE SET note = excluded.note, reason = excluded.reason",
+                "ON CONFLICT (career, uid) DO UPDATE SET note = excluded.note, reason = excluded.reason, "
+                "added_on = excluded.added_on, name = excluded.name, birth_date = excluded.birth_date",
                 (
                     career, rejected.uid, rejected.birth_date.isoformat() if rejected.birth_date else None,
                     rejected.name, rejected.added_on.isoformat(), rejected.note, rejected.reason.value,

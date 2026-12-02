@@ -249,3 +249,23 @@ def test_a_rejected_list_from_before_reasons_were_kept_still_loads(tmp_path):
     old.close()
     entry = RejectionStore(database).entries("career")[0]
     assert (entry.name, entry.reason.value) == ("Old Refuser", "other")
+
+
+def test_rejecting_a_player_again_restarts_the_clock(mezzala):
+    first = save()
+    app = mezzala(first)
+    app.call("reject_player", player="Refuser", reason="won't move")
+    refuser = next(p for p in first.players if p.name == "Refuser")
+    app.play_to(later(first, refuser))
+    entry = app.result("reject_player", player="Refuser", reason="fee too high")["players"][0]
+    assert (entry["rejected_on"], entry["worth_another_try"]) == ("2027-01-01", [])
+
+
+def test_a_search_does_not_swallow_the_note_that_a_rejected_player_joined(mezzala):
+    first = save()
+    app = mezzala(first)
+    app.call("reject_player", player="Refuser")
+    refuser = next(p for p in first.players if p.name == "Refuser")
+    app.play_to(later(first, refuser, club_uid=1, club_name="Paisley"))
+    app.call("find_players")
+    assert app.result("rejected_players")["taken_off"] == ["Refuser has joined Paisley, so he is off the list"]

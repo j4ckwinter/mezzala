@@ -110,11 +110,11 @@ def find_replacements(
     for candidate in snapshot.players:
         if candidate.uid == target.uid or not is_outside_club(candidate, snapshot.club_uid):
             continue
-        if wage_cap is not None and (asked := amount(wages.expected(candidate))) is not None and asked > wage_cap:
-            continue
         if not covers(candidate, position):
             continue
         if not can_step_in(target, candidate) or not affordable(candidate, snapshot, limits):
+            continue
+        if wage_cap is not None and (asked := amount(wages.expected(candidate))) is not None and asked > wage_cap:
             continue
         similarity = profile_similarity(target, candidate)
         score = SIMILARITY_WEIGHT * similarity + ABILITY_WEIGHT * ability_score(target, candidate)

@@ -112,7 +112,8 @@ def test_a_free_agent_whose_last_wage_was_above_your_top_earner_is_flagged(mezza
     released = replace(star, club_uid=None, club_name=None, club_reputation=None, club_nation_id=None, wage=None)
     app.play_to(replace(paid_at_clubs_like_yours(released), game_date=date(2026, 7, 2)))
     assert wage_warning(app, "Released Star") == (
-        "likely unaffordable: he earned £35,000 p/w, more than your top earner's £5,000 p/w"
+        "likely unaffordable: he earned £35,000 p/w and should ask about £21,000 p/w, more than your top earner's "
+        "£5,000 p/w"
     )
 
 
@@ -127,3 +128,12 @@ def test_recruitment_plan_options_carry_the_wage_warning(mezzala):
     assert plans["striker"]["pick"]["warnings"][0] == (
         "likely unaffordable: he earns £9,000 p/w, more than your top earner's £3,000 p/w"
     )
+
+
+def test_a_free_agent_whose_share_of_his_last_wage_fits_is_not_flagged(mezzala):
+    star = player("Released", positions=("mc",), wage=7_000)
+    app = mezzala(paid_at_clubs_like_yours(star))
+    app.call("snapshot")
+    released = replace(star, club_uid=None, club_name=None, club_reputation=None, club_nation_id=None, wage=None)
+    app.play_to(replace(paid_at_clubs_like_yours(released), game_date=date(2026, 7, 2)))
+    assert wage_warning(app, "Released") is None

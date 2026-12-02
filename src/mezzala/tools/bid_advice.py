@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from mezzala.core.bids import Listing, development_compensation, fee_estimate, instalments, sell_on
 from mezzala.core.metrics import league_levels, release_clause_for
 from mezzala.core.money import format_money
-from mezzala.core.players import Player, Snapshot
+from mezzala.core.players import ClubFinances, Player, Snapshot
 from mezzala.core.signing import Route, pre_contract_status, signing_route
 from mezzala.core.summary import PlayerSummary, summarize
 from mezzala.core.view import View
@@ -52,11 +52,21 @@ def how_to_sign(player: Player, route: Route, snapshot: Snapshot) -> str:
             return "transfer: his club will want a fee"
 
 
+def selling_club(player: Player, snapshot: Snapshot) -> tuple[str, ClubFinances | None]:
+    uid = player.loan_parent_club_uid if player.on_loan else player.club_uid
+    if uid is None:
+        return "his club", None
+    if not player.on_loan:
+        return player.club_name or "his club", snapshot.club_finances.get(uid)
+    name = next((p.club_name for p in snapshot.players if p.club_uid == uid and p.club_name), None)
+    return name or "his parent club", snapshot.club_finances.get(uid)
+
+
 def fee_for(player: Player, snapshot: Snapshot, listing: Listing) -> Fee | None:
     if player.is_free_agent or player.value is None:
         return None
-    finances = snapshot.club_finances.get(player.club_uid) if player.club_uid is not None else None
-    estimate = fee_estimate(player, player.value, snapshot.game_date, finances, listing)
+    seller, finances = selling_club(player, snapshot)
+    estimate = fee_estimate(player, player.value, snapshot.game_date, seller, finances, listing)
     return Fee(
         format_money(player.value),
         format_money(estimate.asking_price),
@@ -69,8 +79,7 @@ def fee_for(player: Player, snapshot: Snapshot, listing: Listing) -> Fee | None:
 def bid_advice(player: Player, snapshot: Snapshot, listing: Listing, view: View) -> BidAdvice:
     route = signing_route(player, snapshot.game_date)
     clause = release_clause_for(player, snapshot.club_nation_id, snapshot.game_date)
-    club = player.club_name or "his club"
-    finances = snapshot.club_finances.get(player.club_uid) if player.club_uid is not None else None
+    club, finances = selling_club(player, snapshot)
     wages = wage_guide(snapshot)
     at_club = not player.is_free_agent
     return BidAdvice(

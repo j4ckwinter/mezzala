@@ -40,7 +40,7 @@ def spread(dates: list[date], count: int) -> list[date]:
 def fallback_note(error: Exception, latest: date) -> str:
     if isinstance(error, SIGNS_OF_A_SAVE_BEING_WRITTEN):
         return (
-            f"FM was still writing the save, so mezzala is using the snapshot from {latest.isoformat()}; "
+            f"FM may still be writing the save, so mezzala is using the snapshot from {latest.isoformat()}; "
             "ask again once the game has finished saving."
         )
     return f"Could not read the save ({error}); using the snapshot from {latest.isoformat()}."

@@ -116,3 +116,13 @@ def test_contract_watch_and_the_recruitment_plan_warn_of_development_compensatio
     plans = {plan["position"]: plan for plan in app.result("recruitment_plan")["positions"]}
     for warnings in (watched, plans["striker"]["pick"]["warnings"]):
         assert any(warning.startswith("he is under 24 and leaving Club 2") for warning in warnings)
+
+
+def test_a_player_out_on_loan_is_priced_by_his_parent_club(mezzala):
+    parent = player("Parent Regular", club=7, club_name="Parent FC")
+    loanee = player("Loanee", club_name="Borrowers", on_loan=True, loan_parent_club_uid=7)
+    finances = {7: SKINT, OTHER_CLUB: RICH}
+    result = mezzala(snapshot([*eleven(), parent, loanee], club_finances=finances)).result(
+        "bid_advice", player="Loanee"
+    )
+    assert result["instalments"] == "unlikely: Parent FC need the money now (balance -£500k)"

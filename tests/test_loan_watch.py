@@ -61,3 +61,11 @@ def test_fog_of_war_shows_ability_change_in_stars(mezzala):
     app.call("snapshot")
     app.play_to(season([replace(regular, current_ability=110, season=stats(810, 9, 7.21))]))
     assert app.result("loan_watch")["loans"][0]["ability_change"] == "+0.5 stars"
+
+
+def test_fog_of_war_does_not_reveal_a_fall_too_small_to_show_in_stars(mezzala):
+    regular = loaned("Regular", ca=95)
+    app = mezzala(season([regular], game_date=date(2026, 8, 1)), view=View.SPOILER_FREE)
+    app.call("snapshot")
+    app.play_to(season([replace(regular, current_ability=93, season=stats(400, 4, 6.8))]))
+    assert app.result("loan_watch")["loans"][0]["verdict"] == "too early to say"

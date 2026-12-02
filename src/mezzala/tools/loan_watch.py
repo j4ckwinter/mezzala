@@ -4,7 +4,7 @@ from datetime import timedelta
 from mezzala.core.players import PastPlayers, Player, Snapshot, is_same_person
 from mezzala.core.squad import owned_players, plays_for_club
 from mezzala.core.summary import PlayerSummary, summarize
-from mezzala.core.view import Rating, View, rating_change
+from mezzala.core.view import Rating, View, ability_moved, rating_change
 
 SEASON_LOOKBACK = timedelta(days=300)
 FULL_MATCH_MINUTES = 90
@@ -81,10 +81,10 @@ def loan_started(player: Player, history: list[PastPlayers]) -> PastPlayers | No
     return earliest
 
 
-def verdict(time_on_pitch: str, ability_gain: int | None) -> str:
+def verdict(time_on_pitch: str, fell: bool) -> str:
     if time_on_pitch == "barely playing":
         return "not working: he is barely playing, so think about recalling him"
-    if ability_gain is not None and ability_gain < 0:
+    if fell:
         return "not working: his ability has fallen since the loan began"
     if time_on_pitch == "playing regularly":
         return "working: he is getting regular football"
@@ -112,7 +112,13 @@ def loan_report(player: Player, history: list[PastPlayers], games: int, view: Vi
         form(stats.average_rating if stats else None),
         None if gain is None else rating_change(view, gain),
         began.game_date.isoformat() if began else None,
-        verdict(time_on_pitch, gain),
+        verdict(
+            time_on_pitch,
+            then is not None
+            and gain is not None
+            and gain < 0
+            and ability_moved(view, then.current_ability, player.current_ability),
+        ),
     )
 
 
@@ -130,3 +136,11 @@ def loan_watch(snapshot: Snapshot, history: list[PastPlayers], view: View) -> Lo
 
 def loaned_out_uids(snapshot: Snapshot) -> set[int]:
     return {player.uid for player in loaned_out(snapshot)}
+
+
+def any_still_on_loan(past: PastPlayers, snapshot: Snapshot) -> bool:
+    now = snapshot.by_uid()
+    return any(
+        then.on_loan and (player := now.get(uid)) is not None and then.club_uid == player.club_uid
+        for uid, then in past.by_uid.items()
+    )
