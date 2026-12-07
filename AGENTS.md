@@ -63,7 +63,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Which deal stages are settled, and how each stage is described | `src/mezzala/core/deals.py` |
 | When the season's contracts end, who leaves and who joins by then, the wage bill and room that leaves; when a budget may be out of date, which finance record it comes from, who has joined or left since, and the transfer budget and wage room after their fees and wages and signed deals, and after pending deals too | `src/mezzala/core/budget.py` |
 | What a move costs: a bid fee from the save, nothing for a free agent or a pre-contract, otherwise FM's value marked as an estimate | `src/mezzala/core/fees.py` |
-| Money units and formatting | `src/mezzala/core/money.py` |
+| Money units and formatting, and how an FM estimate and a firm figure are labelled | `src/mezzala/core/money.py` |
 | What wage a player would ask of you: his wage now plus the raise a move takes (more to drop to a smaller club), a free agent's share of his last wage, never below the going rate for his ability at clubs like yours; and when his pay makes him likely unaffordable (above your top earner) | `src/mezzala/core/wages.py` |
 | A free agent's last contract: his wage and club at the latest earlier snapshot that had him at a club | `src/mezzala/core/last_contracts.py` |
 | How a player is shown in answers | `src/mezzala/core/summary.py` |

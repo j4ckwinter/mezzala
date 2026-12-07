@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from mezzala.core.availability import major_injuries
 from mezzala.core.loans import LoanTerms, loan_terms
 from mezzala.core.metrics import above_league
-from mezzala.core.money import format_money
+from mezzala.core.money import format_firm
 from mezzala.core.nationality import needs_no_work_permit
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, primary_group
@@ -166,7 +166,7 @@ def found(player: Player, search: PlayerSearch, measures: Measures, view: View) 
         position=group.value,
         position_attribute_score=position_score(player, group),
         role_score=role_fit(player, search),
-        release_clause="none" if clause is None else format_money(clause),
+        release_clause="none" if clause is None else format_firm(clause),
         needs_no_work_permit=needs_no_work_permit(player),
         eligibility=measures.eligibility(player),
         injury_proneness=injury_proneness(player, view),

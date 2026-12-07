@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from mezzala.core.metrics import PeerMedians, transfer_value
-from mezzala.core.money import format_money
+from mezzala.core.money import format_estimate, format_money
 from mezzala.core.players import PastPlayers, Player, Snapshot, is_same_person
 from mezzala.core.positions import is_goalkeeper
 from mezzala.core.squad import leaves_within, owned_players
@@ -101,7 +101,7 @@ def sell_high(current: Snapshot, earlier: list[PastPlayers], limit: int, view: V
         if signals:
             candidates.append(
                 SaleCandidate(player.name, player.age, rating(view, player.current_ability),
-                              rating(view, player.potential_ability), format_money(player.value), signals)
+                              rating(view, player.potential_ability), format_estimate(player.value), signals)
             )  # fmt: skip
     candidates.sort(key=lambda candidate: len(candidate.signals), reverse=True)
     compared_with = earlier[0].game_date.isoformat() if earlier else None

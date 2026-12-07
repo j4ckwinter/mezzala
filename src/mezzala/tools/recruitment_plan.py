@@ -4,7 +4,7 @@ from mezzala.core.bids import development_compensation
 from mezzala.core.formations import Shape
 from mezzala.core.lineup import Bar, level_in, weakest_starters
 from mezzala.core.metrics import league_levels
-from mezzala.core.money import format_money, format_weekly_wage
+from mezzala.core.money import format_fee, format_money, format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, covers
 from mezzala.core.reach import within_reach
@@ -84,7 +84,7 @@ def option(candidate: Candidate, snapshot: Snapshot, wages: WageGuide, pull: Pul
         summarize(player, view),
         candidate.route.value,
         how_to_sign(candidate, snapshot),
-        format_money(candidate.fee),
+        format_fee(candidate.fee, estimated=candidate.fee > 0),
         describe_wage(wages.expected(player)),
         with_wage_warning(warnings, player, wages),
     )

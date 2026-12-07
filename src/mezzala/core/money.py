@@ -1,4 +1,6 @@
 STORED_UNITS_PER_POUND = 1
+ESTIMATE_LABEL = "FM's estimate"
+FIRM_LABEL = "firm"
 
 
 def pounds(stored: int) -> float:
@@ -18,6 +20,18 @@ def format_money(stored: int | None) -> str:
     if amount >= 1_000:
         return f"{sign(stored)}£{amount / 1_000:.0f}k"
     return f"{sign(stored)}£{amount:.0f}"
+
+
+def format_estimate(stored: int | None) -> str:
+    return "unknown" if stored is None else f"{format_money(stored)} ({ESTIMATE_LABEL})"
+
+
+def format_firm(stored: int) -> str:
+    return f"{format_money(stored)} ({FIRM_LABEL})"
+
+
+def format_fee(stored: int, estimated: bool) -> str:
+    return format_estimate(stored) if estimated else format_money(stored)
 
 
 def format_weekly_wage(stored: int | None) -> str:

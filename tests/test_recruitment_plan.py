@@ -33,7 +33,7 @@ def test_free_agents_pre_contracts_and_transfers_share_one_ranked_list(mezzala):
     assert [(o["player"]["name"], o["route"], o["fee"]) for o in striker["options"]] == [
         ("Expiring Striker", "pre-contract", "£0"),
         ("Free Striker", "free agent", "£0"),
-        ("Transfer Striker", "transfer", "£500k"),
+        ("Transfer Striker", "transfer", "£500k (FM's estimate)"),
     ]
     assert striker["pick"]["player"]["name"] == "Expiring Striker"
     assert striker["pick"]["how"] == "contract ends 2026-12-15: you can agree a pre-contract now"

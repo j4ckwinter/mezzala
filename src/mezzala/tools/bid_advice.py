@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from mezzala.core.bids import Listing, development_compensation, fee_estimate, instalments, sell_on
 from mezzala.core.metrics import league_levels, release_clause_for
-from mezzala.core.money import format_money
+from mezzala.core.money import format_estimate, format_firm, format_money
 from mezzala.core.players import ClubFinances, Player, Snapshot
 from mezzala.core.signing import Route, pre_contract_status, signing_route
 from mezzala.core.summary import PlayerSummary, summarize
@@ -68,7 +68,7 @@ def fee_for(player: Player, snapshot: Snapshot, listing: Listing) -> Fee | None:
     seller, finances = selling_club(player, snapshot)
     estimate = fee_estimate(player, player.value, snapshot.game_date, seller, finances, listing)
     return Fee(
-        format_money(player.value),
+        format_estimate(player.value),
         format_money(estimate.asking_price),
         format_money(estimate.opening_bid),
         format_money(estimate.walk_away),
@@ -87,7 +87,7 @@ def bid_advice(player: Player, snapshot: Snapshot, listing: Listing, view: View)
         route.value,
         how_to_sign(player, route, snapshot),
         fee_for(player, snapshot, listing),
-        None if clause is None else f"{format_money(clause)}: bid this and his club must let him talk to you",
+        None if clause is None else f"{format_firm(clause)}: bid this and his club must let him talk to you",
         instalments(club, finances) if at_club else None,
         sell_on(player) if at_club else None,
         development_compensation(player, route),

@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from mezzala.core.formations import Shape
 from mezzala.core.lineup import Bar, describe_bar, level_in, weakest_starters
-from mezzala.core.money import format_money, format_weekly_wage
+from mezzala.core.money import format_fee, format_money, format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, covers
 from mezzala.core.reach import within_reach
@@ -144,7 +144,7 @@ def shortlist(
                 position.issues,
                 summarize(target, view),
                 improves_on(bar, view),
-                format_money(fee),
+                format_fee(fee, estimated=fee > 0),
                 describe_wage(estimate),
                 [summarize(player, view) for player in options[1 : 1 + ALTERNATIVES_PER_POSITION]],
             )

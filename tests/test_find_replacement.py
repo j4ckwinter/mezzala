@@ -85,7 +85,9 @@ def test_a_player_valued_at_zero_fits_any_budget(mezzala):
     amateur = player("Amateur", positions=("dc",), ca=118, value=0)
     app = mezzala(snapshot([target, amateur], transfer_budget=0))
     report = app.result("find_replacement", player="Captain", on_our_wages=False)
-    assert [(c["player"]["name"], c["player"]["value"]) for c in report["candidates"]] == [("Amateur", "£0")]
+    assert [(c["player"]["name"], c["player"]["value"]) for c in report["candidates"]] == [
+        ("Amateur", "£0 (FM's estimate)")
+    ]
 
 
 def test_a_player_valued_at_zero_still_fits_an_overspent_budget(mezzala):

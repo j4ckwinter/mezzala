@@ -152,7 +152,7 @@ def test_the_transfer_budget_takes_off_fees_for_signings_since_the_record_and_ma
     app.play_to(with_record(snapshot([*squad, *joined])))
     picture = app.result("budget")
     assert [(f["name"], f["fee"], f["estimated"]) for f in picture["fees_since_record"]] == [
-        ("Bought", "£300k", True),
+        ("Bought", "£300k (FM's estimate)", True),
         ("Free", "£0", False),
     ]
     assert (picture["transfer_budget_in_finance_record"], picture["transfer_budget"]) == ("£1.0m", "£700k")

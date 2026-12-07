@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from mezzala.core.metrics import league_levels
-from mezzala.core.money import format_money, format_weekly_wage
+from mezzala.core.money import format_estimate, format_money, format_weekly_wage
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import PositionGroup, covers, primary_group
 from mezzala.core.profile import profile_similarity, strongest_attributes
@@ -83,7 +83,7 @@ def reasons(snapshot: Snapshot, target: Player, candidate: Player, similarity: f
     if candidate.is_free_agent:
         found.append("free agent, no fee")
     else:
-        found.append(f"transfer value {format_money(candidate.value)}")
+        found.append(f"transfer value {format_estimate(candidate.value)}")
     leaving = leaves_within(candidate, snapshot.club_uid, snapshot.game_date, CHEAP_CONTRACT_MONTHS)
     if leaving is not None and not candidate.is_free_agent:
         found.append(f"contract ends {leaving.isoformat()}, so cheaper now or free on a pre-contract")

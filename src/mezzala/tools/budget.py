@@ -15,7 +15,7 @@ from mezzala.core.budget import (
     since_record,
     wage_outlook,
 )
-from mezzala.core.money import format_money, format_weekly_wage
+from mezzala.core.money import format_fee, format_money, format_weekly_wage
 from mezzala.core.players import Snapshot
 
 FEES_NOTE = (
@@ -78,7 +78,9 @@ def wage_move(change: WageChange) -> WageMove:
 
 
 def fee_move(change: FeeChange) -> FeeMove:
-    return FeeMove(change.player.name, format_money(change.fee.amount), change.fee.estimated, change.reason)
+    return FeeMove(
+        change.player.name, format_fee(change.fee.amount, change.fee.estimated), change.fee.estimated, change.reason
+    )
 
 
 def record_notes(snapshot: Snapshot, since: SinceRecord | None) -> list[str]:

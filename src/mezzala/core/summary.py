@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from mezzala.core.deals import describe_move
 from mezzala.core.feet import preferred_foot, weak_foot
-from mezzala.core.money import format_money, format_weekly_wage
+from mezzala.core.money import format_estimate, format_weekly_wage
 from mezzala.core.nationality import nationality_label
 from mezzala.core.players import PendingDeal, Player
 from mezzala.core.positions import NATURAL_POSITION_RATING
@@ -64,7 +64,7 @@ def summarize(player: Player, view: View) -> PlayerSummary:
         weak_foot=weak_foot(player),
         current_ability=rating(view, player.current_ability),
         potential_ability=rating(view, player.potential_ability),
-        value=format_money(player.value),
+        value=format_estimate(player.value),
         wage=format_weekly_wage(player.wage),
         wage_while_on_loan=format_weekly_wage(player.loan_wage) if player.on_loan else "not on loan",
         contract_end=player.contract_end.isoformat() if player.contract_end else "none",

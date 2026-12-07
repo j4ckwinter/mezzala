@@ -21,8 +21,8 @@ def test_a_key_player_on_a_long_contract_costs_well_over_his_value(mezzala):
     save, run = advice(player("Key Man", value=2_000_000, squad_status="regular starter",
                               contract_end=date(2030, 6, 30)))  # fmt: skip
     fee = run(mezzala(save))["fee"]
-    assert (fee["value"], fee["asking_price"], fee["opening_bid"], fee["walk_away"]) == ("£2.0m", "£3.9m", "£2.9m",
-                                                                                          "£4.7m")  # fmt: skip
+    assert fee["value"] == "£2.0m (FM's estimate)"
+    assert (fee["asking_price"], fee["opening_bid"], fee["walk_away"]) == ("£3.9m", "£2.9m", "£4.7m")
     assert fee["why"] == [
         "his contract runs to 2030-06-30, so his club is in no hurry",
         "he is regular starter, so his club will want a premium",
@@ -63,7 +63,7 @@ def test_a_listing_the_manager_passes_moves_the_price(mezzala):
 def test_a_release_clause_is_named_as_a_way_in(mezzala):
     clause = (ReleaseClause(ReleaseScope.ANY, 800_000, None),)
     save, run = advice(player("Clause Man", release_clauses=clause))
-    assert run(mezzala(save))["release_clause"] == "£800k: bid this and his club must let him talk to you"
+    assert run(mezzala(save))["release_clause"] == "£800k (firm): bid this and his club must let him talk to you"
 
 
 def test_a_sell_on_clause_helps_bring_a_young_players_fee_down(mezzala):
