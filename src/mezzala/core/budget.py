@@ -206,7 +206,7 @@ def fees_since_record(snapshot: Snapshot, at_record: Snapshot) -> list[FeeChange
     before = at_record.by_uid()
     found: list[FeeChange] = []
     for change in since_record(snapshot, at_record).joined:
-        if change.player.on_loan:
+        if not belongs_to_club(change.player, snapshot.club_uid):
             continue
         earlier = before.get(change.player.uid)
         known = earlier if earlier is not None and is_same_person(earlier, change.player) else None

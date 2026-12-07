@@ -174,3 +174,13 @@ def test_signed_and_pending_deals_take_their_bid_fee_and_a_pre_contract_costs_no
     ]
     assert [(f["name"], f["fee"]) for f in picture["fees_for_pending_deals"]] == [("Target", "£150k")]
     assert (picture["transfer_budget"], picture["transfer_budget_if_pending_deals_complete"]) == ("£750k", "£600k")
+
+
+def test_a_signing_loaned_straight_back_out_still_costs_his_fee(mezzala):
+    squad = eleven()
+    bought = player("Bought", value=300_000)
+    app = mezzala(with_record(snapshot([*squad, bought], game_date=date(2026, 5, 25))))
+    app.call("snapshot")
+    loaned_out = replace(bought, club_uid=9, club_name="Borrowers", on_loan=True, loan_parent_club_uid=MY_CLUB)
+    app.play_to(with_record(snapshot([*squad, loaned_out])))
+    assert [f["name"] for f in app.result("budget")["fees_since_record"]] == ["Bought"]
