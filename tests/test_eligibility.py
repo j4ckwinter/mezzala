@@ -1,7 +1,7 @@
 from dataclasses import replace
 from datetime import date
 
-from factory import eleven, player, snapshot
+from factory import MY_CLUB, eleven, player, snapshot
 
 
 def minor(name, nation, club_country, turns_18):
@@ -56,3 +56,20 @@ def test_an_eu_club_can_sign_an_eu_minor_of_sixteen_or_more_but_not_a_younger_on
 def test_a_uk_club_gets_no_eu_exception(mezzala):
     found = search(mezzala, [*eleven(), minor("Portuguese", "Portugal", "Portugal", LATER)])
     assert "Portuguese" not in found
+
+
+def test_the_eu_exception_needs_the_selling_club_in_the_eu_too(mezzala):
+    found = search(mezzala, [*in_spain(eleven()), minor("Abroad", "Germany", "Brazil", LATER)])
+    assert "Abroad" not in found
+
+
+def test_your_own_foreign_minor_out_on_loan_stays_in_your_answers(mezzala):
+    loaned = replace(
+        minor("Loanee", "Brazil", "Brazil", LATER),
+        club_uid=9,
+        on_loan=True,
+        loan_parent_club_uid=MY_CLUB,
+        contract_end=date(2026, 12, 31),
+    )
+    own = mezzala(snapshot([*eleven(), loaned])).result("contract_watch")["own_expiring"]
+    assert [entry["player"]["name"] for entry in own] == ["Loanee"]

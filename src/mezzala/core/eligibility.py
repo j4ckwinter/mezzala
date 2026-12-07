@@ -1,8 +1,9 @@
 from dataclasses import replace
 from datetime import date
 
-from mezzala.core.nationality import EU_EEA_NATIONS, UK_NATIONS, holds_eu_eea_nationality, is_compatriot
+from mezzala.core.nationality import EU_EEA_NATIONS, holds_eu_eea_nationality, is_compatriot
 from mezzala.core.players import Player, Snapshot
+from mezzala.core.squad import belongs_to_club
 
 ADULT_AGE = 18
 EU_MINOR_AGE = 16
@@ -24,7 +25,8 @@ def birthday_at(player: Player, age: int) -> date | None:
 
 
 def may_move_abroad_as_minor(player: Player, country: str) -> bool:
-    within_eu = country in EU_EEA_NATIONS and country not in UK_NATIONS and holds_eu_eea_nationality(player)
+    leaves_from_eu = player.club_country is None or player.club_country in EU_EEA_NATIONS
+    within_eu = country in EU_EEA_NATIONS and leaves_from_eu and holds_eu_eea_nationality(player)
     return within_eu and player.age >= EU_MINOR_AGE
 
 
@@ -56,6 +58,8 @@ def without_ineligible(snapshot: Snapshot) -> Snapshot:
     kept = tuple(
         player
         for player in snapshot.players
-        if (eligible := eligible_from(player, country, today)) is None or (eligible - today).days <= NEAR_ELIGIBLE_DAYS
+        if belongs_to_club(player, snapshot.club_uid)
+        or (eligible := eligible_from(player, country, today)) is None
+        or (eligible - today).days <= NEAR_ELIGIBLE_DAYS
     )
     return replace(snapshot, players=kept)
