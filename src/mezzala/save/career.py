@@ -13,7 +13,7 @@ from mezzala.core.players import PastPlayers, Snapshot
 from mezzala.save.reader import UnreadableSave
 from mezzala.save.store import FileStamp, SnapshotStore
 
-CACHED_SNAPSHOTS = 2
+CACHED_SNAPSHOTS = 3
 MAX_HISTORY_SNAPSHOTS = 12
 LAST_CONTRACT_LOOKBACK_SNAPSHOTS = 3
 SAVE_READ_ATTEMPTS = 4
@@ -69,6 +69,7 @@ class Career:
         self._stamp = stamp
         self._wait = wait
         self._loaded: dict[int, Snapshot] = {}
+        self._money: tuple[Snapshot, Snapshot | None, MoneyNow] | None = None
         self._last_path: Path | None = None
         self._lock = threading.Lock()
 
@@ -149,9 +150,16 @@ class Career:
         earlier = [day for day in self._store.dates(career) if day < snapshot.game_date]
         record_day = snapshot_at_record(earlier, snapshot.game_date, record_end(snapshot.budget))
         at_record = None if record_day is None else self._load(career, record_day)
-        return Current(
-            path, career, snapshot, len(earlier) + 1, notes, written, at_record, money_now(snapshot, at_record)
-        )
+        money = self._money_at(snapshot, at_record)
+        return Current(path, career, snapshot, len(earlier) + 1, notes, written, at_record, money)
+
+    def _money_at(self, snapshot: Snapshot, at_record: Snapshot | None) -> MoneyNow:
+        known = self._money
+        if known is not None and known[0] is snapshot and known[1] is at_record:
+            return known[2]
+        money = money_now(snapshot, at_record)
+        self._money = (snapshot, at_record, money)
+        return money
 
     def earlier_dates(self, current: Current) -> list[date]:
         with self._lock:
