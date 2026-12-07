@@ -206,10 +206,17 @@ class StaffMember:
 
 
 @dataclass(frozen=True)
+class SlotRoles:
+    in_possession: str | None
+    out_of_possession: str | None
+
+
+@dataclass(frozen=True)
 class Tactic:
     name: str
     mentality: str
     positions: tuple[str | None, ...]
+    roles: tuple[SlotRoles, ...] = ()
 
 
 @dataclass(frozen=True)

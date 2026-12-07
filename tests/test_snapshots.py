@@ -252,7 +252,16 @@ def test_loan_wages_and_clause_expiry_survive_a_restart(mezzala):
 
 
 def test_the_new_player_and_club_facts_survive_a_restart(mezzala):
-    from mezzala.core.players import DealStage, Injury, MentoringGroup, PendingDeal, SeasonStats, StaffMember, Tactic
+    from mezzala.core.players import (
+        DealStage,
+        Injury,
+        MentoringGroup,
+        PendingDeal,
+        SeasonStats,
+        SlotRoles,
+        StaffMember,
+        Tactic,
+    )
     from mezzala.save.store import SnapshotStore
 
     season = SeasonStats(900, 10, 2, 6.9, 3, 2, 2.5, 1.5, 20, 12, 40, 8, 15, 9, 30, 1)
@@ -268,7 +277,7 @@ def test_the_new_player_and_club_facts_survive_a_restart(mezzala):
     first = replace(
         snapshot([starter, *eleven()[1:]]),
         staff=(StaffMember("Coach", "coach", 44, {"attacking": 14}),),
-        tactics=(Tactic("Press", "positive", ("gk", "dc", None)),),
+        tactics=(Tactic("Press", "positive", ("gk", "dc", None), (SlotRoles("Ball-Playing Goalkeeper", None),)),),
         mentoring=(MentoringGroup("Group 1", (starter.uid,)),),
     )
     app = mezzala(first)
@@ -309,3 +318,9 @@ def test_a_deal_stored_before_stages_were_kept_reads_as_unknown():
     from mezzala.save.store import decode_deal
 
     assert decode_deal([7, "Rival FC", "2026-07-01", None, None]).stage is DealStage.UNKNOWN
+
+
+def test_a_tactic_stored_before_roles_were_kept_reads_with_no_roles():
+    from mezzala.save.store import decode_tactic
+
+    assert decode_tactic(["Press", "positive", ["gk", "dc"]]).roles == ()

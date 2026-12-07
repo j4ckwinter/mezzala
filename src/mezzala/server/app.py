@@ -6,12 +6,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from mezzala.core.bids import Listing
-from mezzala.core.formations import Formation
+from mezzala.core.formations import Formation, saved_shape
 from mezzala.core.money import format_weekly_wage
 from mezzala.core.players import PastPlayers, RejectedPlayer, RejectionReason, Snapshot
 from mezzala.core.rejections import WAGE_REJECTIONS_BEFORE_TIGHTENING, joined_club, tightened_wage_cap, without_rejected
 from mezzala.core.roles import UnknownRole, find_role
-from mezzala.core.slots import BadSlot, parse_slot
+from mezzala.core.slots import BadSlot, parse_slot, saved_slots
 from mezzala.core.squad import belongs_to_club, is_outside_club, owned_players, plays_for_club
 from mezzala.core.view import View
 from mezzala.core.wages import top_wage
@@ -710,23 +710,33 @@ def create_server(
     @server.tool(name="tactic_fit")
     def tactic_fit_tool(
         slots: Annotated[
-            list[str],
+            list[str] | None,
             Field(
                 description="One entry per slot, FM position code then role, such as 'GK: sweeper keeper', "
-                "'DCL: overlapping centre-back', 'WBL: wing-back', 'AML: inside forward', 'STC: advanced forward'."
+                "'DCL: overlapping centre-back', 'WBL: wing-back', 'AML: inside forward', 'STC: advanced forward'. "
+                "Leave out to use the first-team tactic saved in the game, with the roles the save names."
             ),
-        ],
+        ] = None,
     ) -> TacticFitReport:
-        """Fit the squad to a tactic described slot by slot with roles, for shapes the six built-in formations do
-        not cover. Each slot gets the player whose attributes suit its role best (using each player once), with
-        his role score out of 20 and the next best options; the weakest slots are the ones to strengthen. Roles
-        on one side favour a foot: inside forwards, inverted wingers and inverted wing-backs the opposite one,
-        wingers, wing-backs and full-backs the same one."""
+        """Fit the squad to a tactic slot by slot with roles: the first-team tactic saved in the game by default,
+        scored against the in-possession and out-of-possession roles the save names for each slot (a stand-in
+        role, named in the notes, where the save names none mezzala knows), or a tactic you describe. Each slot
+        gets the player whose attributes suit its roles best (using each player once), with his role score out of
+        20 and the next best options; the weakest slots are the ones to strengthen. Roles on one side favour a
+        foot: inside forwards, inverted wingers and inverted wing-backs the opposite one, wingers, wing-backs and
+        full-backs the same one."""
         current = read_current(career)
-        try:
-            parsed = [parse_slot(slot) for slot in slots]
-        except (BadSlot, UnknownRole) as error:
-            raise ToolError(str(error)) from error
-        return TacticFitReport(save_context(current), tactic_fit(current.snapshot, parsed))
+        if slots is not None:
+            try:
+                parsed = [parse_slot(slot) for slot in slots]
+            except (BadSlot, UnknownRole) as error:
+                raise ToolError(str(error)) from error
+            return TacticFitReport(save_context(current), tactic_fit(current.snapshot, parsed, None, []))
+        saved = saved_shape(current.snapshot.tactics)
+        if saved is None:
+            raise ToolError("No first-team tactic in the save could be read; describe the tactic slot by slot.")
+        built = saved_slots(saved.tactic)
+        fitted = tactic_fit(current.snapshot, built.slots, saved.tactic.name, built.notes)
+        return TacticFitReport(save_context(current), fitted)
 
     return server

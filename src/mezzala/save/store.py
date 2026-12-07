@@ -20,6 +20,7 @@ from mezzala.core.players import (
     ReleaseClause,
     ReleaseScope,
     SeasonStats,
+    SlotRoles,
     Snapshot,
     StaffMember,
     Tactic,
@@ -156,12 +157,14 @@ def decode_staff(stored: list[Any]) -> StaffMember:
 
 
 def encode_tactic(tactic: Tactic) -> list[Any]:
-    return [tactic.name, tactic.mentality, list(tactic.positions)]
+    roles = [[slot.in_possession, slot.out_of_possession] for slot in tactic.roles]
+    return [tactic.name, tactic.mentality, list(tactic.positions), roles]
 
 
 def decode_tactic(stored: list[Any]) -> Tactic:
-    name, mentality, positions = stored
-    return Tactic(name, mentality, tuple(positions))
+    name, mentality, positions, *later = stored
+    roles: list[list[str | None]] = later[0] if later else []
+    return Tactic(name, mentality, tuple(positions), tuple(SlotRoles(held, lost) for held, lost in roles))
 
 
 def encode_mentoring(group: MentoringGroup) -> list[Any]:
@@ -229,7 +232,7 @@ FACTS_ADDED_LATER: list[Any] = [
     None,
     None,
 ]
-CURRENT_FORMAT = 18
+CURRENT_FORMAT = 19
 MATCH_FACTS_ADDED_LATER: list[Any] = [False, 0, 0]
 COLUMNS_ADDED_LATER = {
     "club_nation_id": "INTEGER",

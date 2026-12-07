@@ -5,7 +5,7 @@ from mezzala.core.assignment import BLOCKED, min_cost_assignment
 from mezzala.core.feet import preferred_foot
 from mezzala.core.players import Player, Snapshot
 from mezzala.core.positions import Fit, covers, fit
-from mezzala.core.roles import FOOT_ADJUSTMENT, SCORE_DECIMALS, FootPreference, role_score, roles_wanting
+from mezzala.core.roles import FOOT_ADJUSTMENT, SCORE_DECIMALS, FootPreference, Role, role_score, roles_wanting
 from mezzala.core.slots import Slot
 from mezzala.core.squad import available_squad
 
@@ -17,6 +17,7 @@ FILLED_SLOT_BONUS = 1_000
 EXPLANATION = (
     "Each slot is filled by the player whose attributes suit its role best, using each player once. A role score "
     "is out of 20: the role's key attributes count double, its preferable ones once, as FM describes the role. "
+    "A slot with an in-possession and an out-of-possession role scores the average of the two. "
     f"Playing where he is only accomplished costs {ROLE_ACCOMPLISHED_PENALTY:g}. On one side of the pitch, the foot "
     f"a role wants adds {FOOT_ADJUSTMENT:g} and the other costs {FOOT_ADJUSTMENT:g}: the opposite foot for "
     f"{', '.join(roles_wanting(FootPreference.OPPOSITE_SIDE))}; the same foot for "
@@ -38,6 +39,8 @@ class SlotFit:
 @dataclass(frozen=True)
 class TacticFit:
     explanation: str
+    tactic: str | None
+    notes: list[str]
     average_role_score: float | None
     slots: list[SlotFit]
     weakest_slots: list[str]
@@ -47,7 +50,8 @@ def slot_score(player: Player, slot: Slot) -> float | None:
     if not covers(player, slot.group):
         return None
     penalty = 0.0 if fit(player, slot.group) is Fit.NATURAL else ROLE_ACCOMPLISHED_PENALTY
-    return round(role_score(player, slot.role, slot.side) - penalty, SCORE_DECIMALS)
+    score = mean(role_score(player, role, slot.side) for role in slot.roles)
+    return round(score - penalty, SCORE_DECIMALS)
 
 
 def best_eleven(squad: list[Player], slots: list[Slot]) -> list[Player | None]:
@@ -69,13 +73,15 @@ def alternatives(squad: list[Player], slot: Slot, starters: set[int]) -> list[st
     return [f"{p.name} ({score:g})" for score, p in scored[:ALTERNATIVES_PER_SLOT]]
 
 
+def role_label(role: Role) -> str:
+    return role.name if role.foot is FootPreference.ANY else f"{role.name} ({role.foot.value} foot)"
+
+
 def slot_fit(slot: Slot, player: Player | None, squad: list[Player], starters: set[int]) -> SlotFit:
     foot = preferred_foot(player) if player else None
     return SlotFit(
         slot=slot.label,
-        role=slot.role.name
-        if slot.role.foot is FootPreference.ANY
-        else f"{slot.role.name} ({slot.role.foot.value} foot)",
+        role=" / ".join(role_label(role) for role in slot.roles),
         player=player.name if player else None,
         role_score=slot_score(player, slot) if player else None,
         fit=fit(player, slot.group).value if player else None,
@@ -84,7 +90,7 @@ def slot_fit(slot: Slot, player: Player | None, squad: list[Player], starters: s
     )
 
 
-def tactic_fit(snapshot: Snapshot, slots: list[Slot]) -> TacticFit:
+def tactic_fit(snapshot: Snapshot, slots: list[Slot], tactic: str | None, notes: list[str]) -> TacticFit:
     squad = available_squad(snapshot)
     eleven = best_eleven(squad, slots)
     starters = {player.uid for player in eleven if player is not None}
@@ -93,6 +99,8 @@ def tactic_fit(snapshot: Snapshot, slots: list[Slot]) -> TacticFit:
     weakest = sorted(fits, key=lambda entry: -1.0 if entry.role_score is None else entry.role_score)
     return TacticFit(
         EXPLANATION,
+        tactic,
+        notes,
         round(mean(scored), SCORE_DECIMALS) if scored else None,
         fits,
         [f"{entry.slot} {entry.role}: {entry.player or 'nobody'}" for entry in weakest[:WEAKEST_SLOTS_SHOWN]],

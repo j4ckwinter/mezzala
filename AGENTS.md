@@ -28,7 +28,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | --- | --- |
 | What a player and a snapshot hold | `src/mezzala/core/players.py` |
 | Turning an fmsave record into a player, and what counts as unreadable | `src/mezzala/save/reader.py` |
-| Reading the managed club's staff, first-team tactics and mentoring groups | `src/mezzala/save/own_club.py` |
+| Reading the managed club's staff, first-team tactics (with each slot's in- and out-of-possession role, where the save names one) and mentoring groups | `src/mezzala/save/own_club.py` |
 | Which contract record is the signed contract: when a club's newer record overlaps a running one at the same club, the newer is an open offer, because a signed renewal replaces the old record; and which later records at other clubs are moves: one club's record is signed, records at several clubs are competing offers | `src/mezzala/save/contracts.py` |
 | The stage and fee a live transfer bid gives a move: submitted is pending, accepted is a fee agreed with contract talks under way | `src/mezzala/save/transfer_bids.py` |
 | Reading each player's injury history, current injury and season stats | `src/mezzala/save/player_records.py` |
@@ -48,7 +48,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Nationality, and who needs no UK work permit | `src/mezzala/core/nationality.py` |
 | A player's preferred foot and weak foot | `src/mezzala/core/feet.py` |
 | FM roles: their key and preferable attributes, which foot suits them, and a player's role score | `src/mezzala/core/roles.py` |
-| FM slot codes (DCL, WBR, AMC...): the position and side each stands for | `src/mezzala/core/slots.py` |
+| FM slot codes (DCL, WBR, AMC...): the position and side each stands for; the slots of a saved tactic, and the role that stands in where the save names none mezzala knows | `src/mezzala/core/slots.py` |
 | The assignment algorithm the eleven uses (Hungarian, minimum cost) | `src/mezzala/core/assignment.py` |
 | How a player can be signed (free agent, pre-contract or transfer) and its fee, when a pre-contract can be agreed, and the warnings that make a signing less likely | `src/mezzala/core/signing.py` |
 | Which players a club can realistically sign | `src/mezzala/core/reach.py` |

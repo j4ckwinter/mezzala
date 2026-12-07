@@ -36,8 +36,9 @@ Which tool for which question:
   working), development_check (who is growing slower than expected), training_plan (one player), regen_intake.
 - Over time: what_changed (since the last save), squad_progress (since the first snapshot), development_check;
   these say so when there is only one snapshot.
-- Tactics and matches: squad_profile, positional_fit, tactic_fit (a custom shape with roles), next_opponent.
-  The save stores formations but not roles or instructions, so suggest tactics from the attributes they report.
+- Tactics and matches: squad_profile, positional_fit, tactic_fit (the saved tactic with its roles, or a custom
+  shape with roles), next_opponent. The save names the roles of some slots of a saved tactic, in and out of
+  possession, but not its instructions; tactic_fit's notes say which slots it had to guess.
 - Career: next_job (manager vacancies), league_values (the best-value leagues).
 
 Positions are natural (FM rating {NATURAL_POSITION_RATING}+) or accomplished

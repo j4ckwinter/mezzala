@@ -2,7 +2,7 @@ from dataclasses import asdict
 
 import fmsave
 
-from mezzala.core.players import MentoringGroup, StaffMember, Tactic
+from mezzala.core.players import MentoringGroup, SlotRoles, StaffMember, Tactic
 from mezzala.save.labels import label
 from mezzala.save.sections import optional_section
 
@@ -46,9 +46,18 @@ def slot_position(slot: fmsave.TacticSlot) -> str | None:
     return first_known(slot.in_possession_positions) or first_known(slot.out_of_possession_positions)
 
 
+def slot_roles(slot: fmsave.TacticSlot) -> SlotRoles:
+    return SlotRoles(slot.in_possession_role, slot.out_of_possession_role)
+
+
 def first_team_tactics(save: fmsave.Save, club_uid: int) -> tuple[Tactic, ...]:
     return tuple(
-        Tactic(tactic.name, label(tactic.mentality.label.name), tuple(slot_position(slot) for slot in tactic.slots))
+        Tactic(
+            tactic.name,
+            label(tactic.mentality.label.name),
+            tuple(slot_position(slot) for slot in tactic.slots),
+            tuple(slot_roles(slot) for slot in tactic.slots),
+        )
         for tactic in optional_section(save.tactics)
         if tactic.club_uid == club_uid and tactic.team_slot == FIRST_TEAM_SLOT
     )

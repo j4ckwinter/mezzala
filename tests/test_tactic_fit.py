@@ -2,6 +2,8 @@ from dataclasses import replace
 
 from factory import eleven, mine, snapshot
 
+from mezzala.core.players import SlotRoles, Tactic
+
 FORWARD = {"dribbling": 15, "finishing": 15, "first_touch": 15, "technique": 15, "off_the_ball": 15,
            "acceleration": 15, "agility": 15}  # fmt: skip
 
@@ -70,3 +72,48 @@ def test_every_fm_slot_code_is_understood(mezzala):
              "AML", "AMCL", "AMC", "AMCR", "AMR", "STCL", "STC", "STCR", "ST"]  # fmt: skip
     result = fit(mezzala, eleven(), *(f"{code}: centre-back" for code in codes))
     assert [entry["slot"] for entry in result["slots"]] == codes
+
+
+BAKERBALL = ("gk", "dr", "dc", "dc", "dl", "dc", "aml", "mc", "stc", "amr", "amc")
+BAKERBALL_ROLES = (
+    SlotRoles("Ball-Playing Goalkeeper", "Goalkeeper"),
+    SlotRoles(None, "Full-Back"),
+    SlotRoles(None, "Centre-Back"),
+    SlotRoles(None, "Centre-Back"),
+    SlotRoles(None, "Full-Back"),
+    SlotRoles("Ball-Playing Centre-Back", "Centre-Back"),
+    SlotRoles("Inside Forward", "Wide Midfielder"),
+    SlotRoles(None, None),
+    SlotRoles("Shadow Striker", "Pressing Striker"),
+    SlotRoles("Inside Forward", "Wide Midfielder"),
+    SlotRoles(None, "Central Midfielder"),
+)
+
+
+def saved_fit(mezzala, squad):
+    tactic = Tactic("Bakerball", "positive", BAKERBALL, BAKERBALL_ROLES)
+    return mezzala(replace(snapshot(squad), tactics=(tactic,))).result("tactic_fit")
+
+
+def test_without_slots_the_saved_tactic_is_scored_against_both_phases_roles(mezzala):
+    result = saved_fit(mezzala, eleven())
+    slots = [(entry["slot"], entry["role"]) for entry in result["slots"]]
+    assert result["tactic"] == "Bakerball"
+    assert slots[0] == ("GK", "sweeper keeper / goalkeeper")
+    assert slots[5] == ("DC", "ball-playing centre-back / centre-back")
+    assert slots[6] == ("AML", "inside forward (opposite side foot) / wide midfielder (same side foot)")
+    assert slots[7] == ("MC", "central midfielder")
+
+
+def test_the_notes_name_each_stand_in_and_each_role_mezzala_cannot_score(mezzala):
+    notes = saved_fit(mezzala, eleven())["notes"]
+    assert "MC: scored as central midfielder, standing in for no role the save names" in notes
+    assert "STC: mezzala has no attributes for Pressing Striker, so it was left out" in notes
+
+
+def test_a_slot_with_two_roles_scores_their_average(mezzala):
+    keeper = mine("Keeper", positions=("gk",), attributes={"rushing_out": 20, "one_on_ones": 20})
+    both = by_slot(saved_fit(mezzala, [keeper]))["GK"]["role_score"]
+    alone = by_slot(fit(mezzala, [keeper], "GK: sweeper keeper"))["GK"]["role_score"]
+    goalkeeper = by_slot(fit(mezzala, [keeper], "GK: goalkeeper"))["GK"]["role_score"]
+    assert both == round((alone + goalkeeper) / 2, 1)
