@@ -4,7 +4,7 @@ from typing import cast
 
 from fmsave import Contract
 
-from mezzala.core.players import PendingDeal
+from mezzala.core.players import DealStage, PendingDeal
 from mezzala.save.contracts import contract_end, contract_wage, moves_lined_up, renewal_offer
 
 DUNDEE_UNITED = 1556
@@ -52,7 +52,7 @@ def test_a_move_elsewhere_that_starts_later_leaves_the_contract_alone():
 def test_the_open_offer_is_kept_as_a_renewal_offer():
     ferry = contract(SIGNED, OFFER, end=OFFER.end, wage=OFFER.wage)
     assert renewal_offer(ferry, TODAY) == PendingDeal(
-        DUNDEE_UNITED, "Club 1556", date(2027, 5, 20), date(2030, 5, 31), 2_975
+        DUNDEE_UNITED, "Club 1556", date(2027, 5, 20), date(2030, 5, 31), 2_975, DealStage.OFFERED
     )
     assert renewal_offer(contract(SIGNED, end=SIGNED.end, wage=SIGNED.wage), TODAY) is None
 
@@ -63,3 +63,12 @@ def test_records_at_other_clubs_that_start_later_are_moves_lined_up():
     gogic = contract(SIGNED, rival_a, rival_b, end=SIGNED.end, wage=SIGNED.wage)
     assert [move.club_uid for move in moves_lined_up(gogic, TODAY)] == [8, 9]
     assert moves_lined_up(contract(SIGNED, OFFER, end=OFFER.end, wage=OFFER.wage), TODAY) == ()
+
+
+def test_competing_records_at_several_clubs_are_offers_and_a_lone_record_is_signed():
+    rival_a = record(date(2027, 6, 11), date(2029, 6, 30), 5_231, club=8)
+    rival_b = record(date(2027, 6, 11), date(2029, 6, 30), 5_754, club=9)
+    courted = contract(SIGNED, rival_a, rival_b, end=SIGNED.end, wage=SIGNED.wage)
+    assert {move.stage for move in moves_lined_up(courted, TODAY)} == {DealStage.OFFERED}
+    sold = contract(SIGNED, rival_a, end=SIGNED.end, wage=SIGNED.wage)
+    assert [move.stage for move in moves_lined_up(sold, TODAY)] == [DealStage.SIGNED]

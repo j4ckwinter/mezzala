@@ -2,6 +2,7 @@ import calendar
 from datetime import date
 from enum import StrEnum
 
+from mezzala.core.deals import describe_move
 from mezzala.core.players import Player, Snapshot
 
 PRE_CONTRACT_MONTHS = 6
@@ -71,12 +72,7 @@ def signing_warnings(player: Player, snapshot: Snapshot, route: Route) -> list[s
     if offer is not None:
         until = f" until {offer.ends.isoformat()}" if offer.ends else ""
         warnings.append(f"his club has offered him a new deal{until}, and he may sign it first")
-    warnings.extend(
-        f"a move to {move.club_name or 'another club'} is lined up"
-        + (f" from {move.starts.isoformat()}" if move.starts else "")
-        for move in player.moves_lined_up
-        if move.club_uid != snapshot.club_uid
-    )
+    warnings.extend(describe_move(move) for move in player.moves_lined_up if move.club_uid != snapshot.club_uid)
     return warnings
 
 

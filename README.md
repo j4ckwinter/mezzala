@@ -19,7 +19,7 @@ so i made an mcp server that reads my save and does the scouting for me. i ask c
 | `compare_formations` | which formation your squad fits best, with the eleven for each |
 | `tactic_fit` | your squad in any shape you describe slot by slot with roles (`AML: inside forward`, `WBR: wing-back`), the best player for each slot by role, and the weakest slots |
 | `shortlist` | a realistic shortlist, one target per weak position, within your transfer budget and wage room |
-| `budget` | transfer budget, wage budget, bill and room, which month's finance record they're from, who's come or gone since that record, the wage room after those and your lined-up deals, and what's left once this season's leavers go |
+| `budget` | transfer budget, wage budget, bill and room, which month's finance record they're from, who's come or gone since that record, the wage room after those and your signed deals, the room if pending bids and offers go through, and what's left once this season's leavers go |
 | `recruitment_plan` | one ranked list per weak position mixing free agents, pre-contracts and transfers, with a pick each within your budgets |
 | `wage_review` | your wage bill, who's overpaid, and who could go without weakening the squad |
 | `development_plan` | which youngsters are ready, who to loan out, and who to focus on |

@@ -32,6 +32,14 @@ class ReleaseClause:
     expires: date | None
 
 
+class DealStage(StrEnum):
+    SIGNED = "signed"
+    FEE_AGREED = "fee agreed"
+    BID_SUBMITTED = "bid submitted"
+    OFFERED = "offered"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True)
 class PendingDeal:
     club_uid: int | None
@@ -39,6 +47,8 @@ class PendingDeal:
     starts: date | None
     ends: date | None
     wage: int | None
+    stage: DealStage = DealStage.UNKNOWN
+    fee: int | None = None
 
 
 @dataclass(frozen=True)

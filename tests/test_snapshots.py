@@ -252,7 +252,7 @@ def test_loan_wages_and_clause_expiry_survive_a_restart(mezzala):
 
 
 def test_the_new_player_and_club_facts_survive_a_restart(mezzala):
-    from mezzala.core.players import Injury, MentoringGroup, PendingDeal, SeasonStats, StaffMember, Tactic
+    from mezzala.core.players import DealStage, Injury, MentoringGroup, PendingDeal, SeasonStats, StaffMember, Tactic
     from mezzala.save.store import SnapshotStore
 
     season = SeasonStats(900, 10, 2, 6.9, 3, 2, 2.5, 1.5, 20, 12, 40, 8, 15, 9, 30, 1)
@@ -263,7 +263,7 @@ def test_the_new_player_and_club_facts_survive_a_restart(mezzala):
         injuries=(Injury(date(2026, 4, 25), "major", "in training"),), season=season,
         nationalities=("Scotland", "Ghana"), club_country="Scotland", squad_status="fringe player",
         renewal_offer=PendingDeal(1, "Paisley", date(2026, 6, 20), date(2029, 5, 31), 2_400),
-        moves_lined_up=(PendingDeal(7, "Rival FC", date(2026, 7, 1), None, None),),
+        moves_lined_up=(PendingDeal(7, "Rival FC", date(2026, 7, 1), None, None, DealStage.FEE_AGREED, 900_000),),
     )  # fmt: skip
     first = replace(
         snapshot([starter, *eleven()[1:]]),
@@ -302,3 +302,10 @@ def test_the_write_time_is_unknown_when_a_newer_save_cannot_be_read(mezzala):
     app.save.version += 1
     app.save.failing = fmsave.CorruptSaveError("half written")
     assert app.call("squad").data["context"]["save_written"] == "unknown"
+
+
+def test_a_deal_stored_before_stages_were_kept_reads_as_unknown():
+    from mezzala.core.players import DealStage
+    from mezzala.save.store import decode_deal
+
+    assert decode_deal([7, "Rival FC", "2026-07-01", None, None]).stage is DealStage.UNKNOWN

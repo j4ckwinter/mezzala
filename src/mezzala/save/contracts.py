@@ -2,7 +2,7 @@ from datetime import date
 
 import fmsave
 
-from mezzala.core.players import PendingDeal
+from mezzala.core.players import DealStage, PendingDeal
 
 
 def is_running(entry: fmsave.ContractChainEntry, today: date) -> bool:
@@ -39,8 +39,8 @@ def contract_wage(contract: fmsave.Contract, today: date) -> int | None:
     return contract.wage if signed is None else signed.wage
 
 
-def pending_deal(entry: fmsave.ContractChainEntry) -> PendingDeal:
-    return PendingDeal(entry.club_uid, entry.club_name, entry.start, entry.end, entry.wage or None)
+def pending_deal(entry: fmsave.ContractChainEntry, stage: DealStage = DealStage.OFFERED) -> PendingDeal:
+    return PendingDeal(entry.club_uid, entry.club_name, entry.start, entry.end, entry.wage or None, stage)
 
 
 def renewal_offer(contract: fmsave.Contract, today: date) -> PendingDeal | None:
@@ -52,12 +52,15 @@ def renewal_offer(contract: fmsave.Contract, today: date) -> PendingDeal | None:
 
 
 def moves_lined_up(contract: fmsave.Contract, today: date) -> tuple[PendingDeal, ...]:
-    return tuple(
-        pending_deal(entry)
+    later = [
+        entry
         for entry in contract.chain
         if entry.has_terms
         and entry.start is not None
         and entry.start > today
         and entry.club_uid is not None
         and entry.club_uid != contract.club_uid
-    )
+    ]
+    competing = len({entry.club_uid for entry in later}) > 1
+    stage = DealStage.OFFERED if competing else DealStage.SIGNED
+    return tuple(pending_deal(entry, stage) for entry in later)

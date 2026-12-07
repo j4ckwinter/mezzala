@@ -7,12 +7,24 @@ from pathlib import Path
 
 import fmsave
 
-from mezzala.core.players import Budget, ClubFinances, Match, Player, ReleaseClause, ReleaseScope, Snapshot, Vacancy
+from mezzala.core.players import (
+    Budget,
+    ClubFinances,
+    Match,
+    PendingDeal,
+    Player,
+    ReleaseClause,
+    ReleaseScope,
+    Snapshot,
+    Vacancy,
+)
 from mezzala.save.contracts import contract_end, contract_wage, moves_lined_up, renewal_offer
 from mezzala.save.labels import coded_label, label
 from mezzala.save.nations import nation_name
 from mezzala.save.own_club import club_staff, first_team_tactics, mentoring_groups
 from mezzala.save.player_records import PlayerRecords, player_records
+from mezzala.save.sections import optional_section
+from mezzala.save.transfer_bids import bids_by_player, with_bids
 
 
 class UnreadableSave(RuntimeError):
@@ -147,7 +159,12 @@ def nationalities(player: fmsave.Player, nations: dict[int, str]) -> tuple[str, 
 
 
 def to_player(
-    player: fmsave.Player, leagues: dict[int, int], records: PlayerRecords, nations: dict[int, str], today: date
+    player: fmsave.Player,
+    leagues: dict[int, int],
+    records: PlayerRecords,
+    nations: dict[int, str],
+    bids: dict[int, list[PendingDeal]],
+    today: date,
 ) -> Player | None:
     contract = player.contract
     personality = player.personality
@@ -201,7 +218,7 @@ def to_player(
         club_country=nations.get(player.club_nation_id) if player.club_nation_id is not None else None,
         squad_status=coded_label(contract.squad_status) if contract else None,
         renewal_offer=renewal_offer(contract, today) if contract else None,
-        moves_lined_up=moves_lined_up(contract, today) if contract else (),
+        moves_lined_up=with_bids(moves_lined_up(contract, today) if contract else (), bids.get(player.uid, [])),
     )
 
 
@@ -328,7 +345,8 @@ def read_snapshot(path: Path) -> Snapshot:
             leagues = first_team_leagues(save.fixtures(), {c.uid: c.nation_id for c in save.clubs()})
             records = player_records(save, game_date)
             nations = {nation.nation_id: nation_name(nation.database_id) for nation in save.nations()}
-            converted = (to_player(player, leagues, records, nations, game_date) for player in save.players())
+            bids = bids_by_player(optional_section(save.transfer_offers))
+            converted = (to_player(player, leagues, records, nations, bids, game_date) for player in save.players())
             players = tuple(player for player in converted if player is not None)
             managed = save.clubs().by_uid(club.club_uid)
             reputation = managed.reputation

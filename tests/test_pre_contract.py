@@ -2,7 +2,7 @@ from datetime import date
 
 from factory import eleven, player, snapshot
 
-from mezzala.core.players import PendingDeal
+from mezzala.core.players import DealStage, PendingDeal
 
 FOREIGN = 999
 SOON = date(2026, 12, 15)
@@ -49,11 +49,11 @@ def test_an_open_renewal_offer_and_a_move_lined_up_are_warnings(mezzala):
         "Offered",
         contract_end=SOON,
         renewal_offer=PendingDeal(2, "Club 2", date(2026, 6, 1), date(2029, 6, 30), 3_000),
-        moves_lined_up=(PendingDeal(8, "Rival FC", date(2027, 1, 1), None, None),),
+        moves_lined_up=(PendingDeal(8, "Rival FC", date(2027, 1, 1), None, None, DealStage.SIGNED),),
     )
     assert targets(mezzala(snapshot([*eleven(), offered])))["Offered"]["warnings"] == [
         "his club has offered him a new deal until 2029-06-30, and he may sign it first",
-        "a move to Rival FC is lined up from 2027-01-01",
+        "signed: joins Rival FC on 2027-01-01",
     ]
 
 

@@ -11,6 +11,7 @@ from mezzala.core.players import (
     POSITION_CODES,
     Budget,
     ClubFinances,
+    DealStage,
     Injury,
     Match,
     MentoringGroup,
@@ -96,12 +97,19 @@ def encode_clause(clause: ReleaseClause) -> list[Any]:
 
 
 def encode_deal(deal: PendingDeal) -> list[Any]:
-    return [deal.club_uid, deal.club_name, optional_text(deal.starts), optional_text(deal.ends), deal.wage]
+    return [
+        deal.club_uid, deal.club_name, optional_text(deal.starts), optional_text(deal.ends), deal.wage,
+        deal.stage.value, deal.fee,
+    ]  # fmt: skip
+
+
+DEAL_FACTS_ADDED_LATER: list[Any] = [DealStage.UNKNOWN.value, None]
 
 
 def decode_deal(stored: list[Any]) -> PendingDeal:
-    club_uid, club_name, starts, ends, wage = stored
-    return PendingDeal(club_uid, club_name, optional_date(starts), optional_date(ends), wage)
+    club_uid, club_name, starts, ends, wage, *later = stored
+    stage, fee = [*later, *DEAL_FACTS_ADDED_LATER[len(later) :]]
+    return PendingDeal(club_uid, club_name, optional_date(starts), optional_date(ends), wage, DealStage(stage), fee)
 
 
 def encode_budget(budget: Budget) -> list[Any]:
@@ -221,7 +229,7 @@ FACTS_ADDED_LATER: list[Any] = [
     None,
     None,
 ]
-CURRENT_FORMAT = 17
+CURRENT_FORMAT = 18
 MATCH_FACTS_ADDED_LATER: list[Any] = [False, 0, 0]
 COLUMNS_ADDED_LATER = {
     "club_nation_id": "INTEGER",

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from mezzala.core.budget import (
     SinceRecord,
     WageChange,
+    arrivals,
     departures,
     describe_record,
     loan_contributions,
@@ -13,11 +14,6 @@ from mezzala.core.budget import (
 )
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.players import Snapshot
-
-PENDING_NOTE = (
-    "Moves lined up come from deals the save holds, which may still be offers waiting for an answer: the save "
-    "does not tell them apart."
-)
 
 
 @dataclass(frozen=True)
@@ -44,7 +40,10 @@ class BudgetPicture:
     joined_since_record: list[WageMove]
     left_since_record: list[WageMove]
     moving_out: list[WageMove]
-    wage_room_after_deals: str
+    pending_arrivals: list[WageMove]
+    pending_departures: list[WageMove]
+    wage_room_after_signed_deals: str
+    wage_room_if_pending_deals_complete: str
     loaned_out_wages_paid_by_other_clubs: str
     notes: list[str]
 
@@ -70,7 +69,7 @@ def record_notes(snapshot: Snapshot, since: SinceRecord | None) -> list[str]:
     moves = len(since.joined) + len(since.left)
     return [
         f"The budgets are out of date: {moves} players have joined or left since {describe_record(snapshot.budget)}. "
-        "wage_room_after_deals allows for their wages, but the transfer budget does not include their fees."
+        "wage_room_after_signed_deals allows for their wages, but the transfer budget does not include their fees."
     ]
 
 
@@ -78,7 +77,7 @@ def budget_picture(snapshot: Snapshot, at_record: Snapshot | None) -> BudgetPict
     budget = snapshot.budget
     outlook = wage_outlook(snapshot)
     since = None if at_record is None else since_record(snapshot, at_record)
-    notes = [PENDING_NOTE, *record_notes(snapshot, since)]
+    notes = record_notes(snapshot, since)
     if outlook is not None:
         notes.append(
             f"The wage room after {outlook.after.isoformat()} assumes the board keeps the wage budget at "
@@ -98,8 +97,11 @@ def budget_picture(snapshot: Snapshot, at_record: Snapshot | None) -> BudgetPict
         record=describe_record(budget),
         joined_since_record=[wage_move(change) for change in since.joined] if since else [],
         left_since_record=[wage_move(change) for change in since.left] if since else [],
-        moving_out=[wage_move(change) for change in departures(snapshot)],
-        wage_room_after_deals=format_weekly_wage(room_after_deals(snapshot, since)),
+        moving_out=[wage_move(change) for change in departures(snapshot, settled=True)],
+        pending_arrivals=[wage_move(change) for change in arrivals(snapshot, settled=False)],
+        pending_departures=[wage_move(change) for change in departures(snapshot, settled=False)],
+        wage_room_after_signed_deals=format_weekly_wage(room_after_deals(snapshot, since, with_pending=False)),
+        wage_room_if_pending_deals_complete=format_weekly_wage(room_after_deals(snapshot, since, with_pending=True)),
         loaned_out_wages_paid_by_other_clubs=format_weekly_wage(loan_contributions(snapshot)),
         notes=notes,
     )

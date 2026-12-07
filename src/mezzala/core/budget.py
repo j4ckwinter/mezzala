@@ -3,6 +3,7 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from mezzala.core.deals import describe_move, is_settled
 from mezzala.core.players import Budget, Player, Snapshot, is_same_person
 from mezzala.core.squad import belongs_to_club, everyone_paid, leaving_date, owned_players, wage_paid_by_club
 
@@ -52,9 +53,9 @@ def leaving_reason(player: Player, snapshot: Snapshot, by: date) -> str | None:
         kind = "contract" if belongs_to_club(player, snapshot.club_uid) else "loan"
         unless = ", unless he signs the new deal offered" if player.renewal_offer else ""
         return f"{kind} ends {leaving.isoformat()}{unless}"
-    away = [move for move in player.moves_lined_up if move.club_uid != snapshot.club_uid]
+    away = [move for move in player.moves_lined_up if move.club_uid != snapshot.club_uid and is_settled(move)]
     if away:
-        return f"a move to {away[0].club_name or 'another club'} is lined up"
+        return describe_move(away[0])
     return None
 
 
@@ -67,16 +68,14 @@ def leavers(snapshot: Snapshot, by: date) -> list[WageChange]:
     return found
 
 
-def arrivals(snapshot: Snapshot) -> list[WageChange]:
-    found: list[WageChange] = []
-    for player in snapshot.players:
-        if belongs_to_club(player, snapshot.club_uid):
-            continue
-        for move in player.moves_lined_up:
-            if move.club_uid == snapshot.club_uid:
-                starts = move.starts.isoformat() if move.starts else "an unknown date"
-                found.append(WageChange(player, move.wage, f"joins on {starts}"))
-    return found
+def arrivals(snapshot: Snapshot, *, settled: bool) -> list[WageChange]:
+    return [
+        WageChange(player, move.wage, describe_move(move))
+        for player in snapshot.players
+        if not belongs_to_club(player, snapshot.club_uid)
+        for move in player.moves_lined_up
+        if move.club_uid == snapshot.club_uid and is_settled(move) == settled
+    ]
 
 
 def total(changes: list[WageChange]) -> int:
@@ -88,7 +87,7 @@ def wage_outlook(snapshot: Snapshot) -> WageOutlook | None:
     if after is None:
         return None
     leaving = leavers(snapshot, after)
-    arriving = arrivals(snapshot)
+    arriving = arrivals(snapshot, settled=True)
     payroll = snapshot.budget.wage_payroll_weekly
     bill = None if payroll is None else payroll - total(leaving) + total(arriving)
     wage_budget = snapshot.budget.wage_budget_weekly
@@ -164,14 +163,15 @@ def since_record(snapshot: Snapshot, at_record: Snapshot) -> SinceRecord:
     return SinceRecord(at_record.game_date, joined, left)
 
 
-def departures(snapshot: Snapshot) -> list[WageChange]:
+def departures(snapshot: Snapshot, *, settled: bool) -> list[WageChange]:
     found: list[WageChange] = []
     for player in everyone_paid(snapshot):
-        for move in player.moves_lined_up:
-            if move.club_uid != snapshot.club_uid:
-                starts = move.starts.isoformat() if move.starts else "an unknown date"
-                reason = f"moves to {move.club_name or 'another club'} on {starts}"
-                found.append(WageChange(player, wage_paid_by_club(player, snapshot.club_uid), reason))
+        away = [move for move in player.moves_lined_up if move.club_uid != snapshot.club_uid]
+        if any(is_settled(move) for move in away) != settled:
+            continue
+        reasons = "; ".join(describe_move(move) for move in away if is_settled(move) == settled)
+        if reasons:
+            found.append(WageChange(player, wage_paid_by_club(player, snapshot.club_uid), reasons))
     return found
 
 
@@ -183,9 +183,12 @@ def loan_contributions(snapshot: Snapshot) -> int:
     )
 
 
-def room_after_deals(snapshot: Snapshot, since: SinceRecord | None) -> int | None:
+def room_after_deals(snapshot: Snapshot, since: SinceRecord | None, *, with_pending: bool) -> int | None:
     room = snapshot.budget.wage_headroom_weekly
     if room is None:
         return None
     missed = since.wage_change if since is not None else 0
-    return room - missed - total(arrivals(snapshot)) + total(departures(snapshot))
+    room = room - missed - total(arrivals(snapshot, settled=True)) + total(departures(snapshot, settled=True))
+    if not with_pending:
+        return room
+    return room - total(arrivals(snapshot, settled=False)) + total(departures(snapshot, settled=False))

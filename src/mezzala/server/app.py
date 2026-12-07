@@ -280,11 +280,13 @@ def create_server(
     @server.tool(name="budget")
     def budget_tool() -> BudgetReport:
         """The club's money: transfer budget left, weekly wage budget, wage bill and room, and the same after the
-        season's contracts end (the commonest end date among your contracts): who leaves, who has a move lined up
-        to join, and the wage bill and room that leaves. Budgets come from FM's monthly finance records, so the
-        answer names the month they are from. It compares the squad with the snapshot nearest that record to list
-        who has joined or left since, and gives the wage room after those moves, after moves lined up in or out, and
-        what other clubs pay of your loaned-out players' wages."""
+        season's contracts end (the commonest end date among your contracts): who leaves, who has signed to join,
+        and the wage bill and room that leaves. Every deal says its stage: signed (with the date it completes), fee
+        agreed, bid submitted, or a contract offered against other clubs' offers. Budgets come from FM's monthly
+        finance records, so the answer names the month they are from. It compares the squad with the snapshot
+        nearest that record to list who has joined or left since, and gives the wage room after those moves and
+        signed deals in or out, the room if the pending deals complete too, and what other clubs pay of your
+        loaned-out players' wages."""
         current = read_current(career)
         snapshot = current.snapshot
         day = snapshot_at_record(career.earlier_dates(current), snapshot.game_date, record_end(snapshot.budget))
@@ -562,7 +564,7 @@ def create_server(
         """Your contracts and loans ending soon, plus free agents and players elsewhere with expiring contracts
         who would beat your current starter somewhere in the formation. Each target says whether you can agree a
         pre-contract now (his contract ends within six months) or from when, and warns when he is on loan, at a
-        club in your own country, has an open renewal offer, or has a move lined up elsewhere."""
+        club in your own country, has an open renewal offer, or has a move elsewhere signed or pending."""
         current = read_current(career)
         shape, context = with_formation(current, formation)
         result = contract_watch(recruitable(current), shape, within_months, max_age, within_reach, limit, view)

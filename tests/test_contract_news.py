@@ -1,8 +1,8 @@
 from datetime import date
 
-from factory import MY_CLUB, eleven, player, snapshot
+from factory import eleven, player, snapshot
 
-from mezzala.core.players import PendingDeal
+from mezzala.core.players import DealStage, PendingDeal
 
 
 def profile_of(app, name):
@@ -20,12 +20,21 @@ def test_a_renewal_offer_is_shown_as_an_offer_not_a_contract(mezzala):
     assert summary["contract_news"] == ["Club 2 have offered a new deal until 2030-05-31 at £2,975 p/w, not signed yet"]
 
 
-def test_a_move_lined_up_says_it_may_still_be_an_offer(mezzala):
-    leaving = player("Leaving", moves_lined_up=(PendingDeal(MY_CLUB, "Paisley", date(2027, 7, 1), None, 3_400),))
-    news = profile_of(mezzala(snapshot([*eleven(), leaving])), "Leaving")["player"]["contract_news"]
+def test_each_move_says_what_stage_the_deal_is_at(mezzala):
+    starts = date(2027, 7, 1)
+    moves = (
+        PendingDeal(8, "Rival FC", starts, None, 3_400, DealStage.SIGNED),
+        PendingDeal(9, "Bidders", None, None, None, DealStage.FEE_AGREED, 2_000_000),
+        PendingDeal(10, "Hopefuls", None, None, None, DealStage.BID_SUBMITTED, 750_000),
+        PendingDeal(11, "Suitors", starts, None, 2_000, DealStage.OFFERED),
+    )
+    courted = player("Courted", moves_lined_up=moves)
+    news = profile_of(mezzala(snapshot([*eleven(), courted])), "Courted")["player"]["contract_news"]
     assert news == [
-        "a move to Paisley from 2027-07-01 is lined up "
-        "(agreed, or an offer he has not answered: the save does not tell them apart)"
+        "signed: joins Rival FC on 2027-07-01",
+        "pending: Bidders agreed a fee of £2.0m, contract talks under way",
+        "pending: Hopefuls bid £750k, awaiting an answer",
+        "pending: Suitors offered a contract from 2027-07-01, competing with other offers",
     ]
 
 

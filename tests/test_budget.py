@@ -4,7 +4,7 @@ from pathlib import Path
 
 from factory import MY_CLUB, eleven, mine, player, snapshot
 
-from mezzala.core.players import Budget, PendingDeal
+from mezzala.core.players import Budget, DealStage, PendingDeal
 
 SEASON_END = date(2026, 6, 30)
 APRIL = date(2026, 4, 1)
@@ -18,8 +18,12 @@ def season_with_moves():
         wage=1_000,
         renewal_offer=PendingDeal(MY_CLUB, "Paisley", date(2026, 6, 1), date(2028, 6, 30), 1_200),
     )
-    joiner = player("Joiner", moves_lined_up=(PendingDeal(MY_CLUB, "Paisley", date(2026, 7, 1), None, 3_000),))
+    joiner = player("Joiner", moves_lined_up=(signed(MY_CLUB, "Paisley", 3_000),))
     return snapshot([*eleven(), leaver, offered, joiner])
+
+
+def signed(club, name, wage):
+    return PendingDeal(club, name, date(2026, 7, 1), None, wage, DealStage.SIGNED)
 
 
 def test_the_budget_shows_the_wage_bill_and_room_now_and_after_the_season_ends(mezzala):
@@ -35,7 +39,7 @@ def test_the_budget_shows_the_wage_bill_and_room_now_and_after_the_season_ends(m
         ("Offered", "contract ends 2026-06-30, unless he signs the new deal offered"),
     ]
     assert [(m["name"], m["weekly_wage"], m["reason"]) for m in picture["arriving"]] == [
-        ("Joiner", "£3,000 p/w", "joins on 2026-07-01")
+        ("Joiner", "£3,000 p/w", "signed: joins Paisley on 2026-07-01")
     ]
     assert (picture["wage_bill_after"], picture["wage_room_after"]) == ("£55,000 p/w", "£5,000 p/w")
 
@@ -95,21 +99,40 @@ def test_the_budget_lists_moves_since_the_finance_record_and_the_wage_room_after
     assert [(m["name"], m["reason"]) for m in picture["left_since_record"]] == [
         ("Sold", "left since the record, now at Buyers")
     ]
-    assert (picture["wage_room"], picture["wage_room_after_deals"]) == ("£5,000 p/w", "£4,000 p/w")
-    assert picture["notes"][1].startswith("The budgets are out of date: 2 players have joined or left since")
+    assert (picture["wage_room"], picture["wage_room_after_signed_deals"]) == ("£5,000 p/w", "£4,000 p/w")
+    assert picture["notes"][0].startswith("The budgets are out of date: 2 players have joined or left since")
 
 
 def test_without_a_snapshot_near_the_record_the_budget_says_it_cannot_tell_what_was_missed(mezzala):
     picture = mezzala(with_record(snapshot(eleven()))).result("budget")
-    assert "has no snapshot from the month before it" in picture["notes"][1]
+    assert "has no snapshot from the month before it" in picture["notes"][0]
 
 
-def test_the_wage_room_after_deals_allows_for_moves_lined_up_in_and_out(mezzala):
-    leaving = mine("Leaving", wage=1_500, moves_lined_up=(PendingDeal(9, "Buyers", date(2026, 7, 1), None, 2_000),))
-    joiner = player("Joiner", moves_lined_up=(PendingDeal(MY_CLUB, "Paisley", date(2026, 7, 1), None, 3_000),))
+def test_the_wage_room_after_signed_deals_allows_for_signed_moves_in_and_out(mezzala):
+    leaving = mine("Leaving", wage=1_500, moves_lined_up=(signed(9, "Buyers", 2_000),))
+    joiner = player("Joiner", moves_lined_up=(signed(MY_CLUB, "Paisley", 3_000),))
     picture = mezzala(snapshot([*eleven(), leaving, joiner])).result("budget")
-    assert [(m["name"], m["reason"]) for m in picture["moving_out"]] == [("Leaving", "moves to Buyers on 2026-07-01")]
-    assert picture["wage_room_after_deals"] == "£3,500 p/w"
+    assert [(m["name"], m["reason"]) for m in picture["moving_out"]] == [
+        ("Leaving", "signed: joins Buyers on 2026-07-01")
+    ]
+    assert picture["wage_room_after_signed_deals"] == "£3,500 p/w"
+
+
+def test_pending_deals_are_listed_apart_and_change_only_the_wage_room_if_they_complete(mezzala):
+    bid = PendingDeal(MY_CLUB, "Paisley", date(2026, 7, 1), None, 3_000, DealStage.BID_SUBMITTED, 400_000)
+    target = player("Target", moves_lined_up=(bid,))
+    offers = tuple(
+        PendingDeal(club, f"Club {club}", date(2026, 7, 1), None, 1_000, DealStage.OFFERED) for club in (8, 9)
+    )
+    courted = mine("Courted", wage=1_500, moves_lined_up=offers)
+    picture = mezzala(snapshot([*eleven(), target, courted])).result("budget")
+    assert [(m["name"], m["reason"]) for m in picture["pending_arrivals"]] == [
+        ("Target", "pending: Paisley bid £400k, awaiting an answer")
+    ]
+    assert [m["name"] for m in picture["pending_departures"]] == ["Courted"]
+    assert picture["arriving"] == [] and picture["moving_out"] == []
+    assert picture["wage_room_after_signed_deals"] == "£5,000 p/w"
+    assert picture["wage_room_if_pending_deals_complete"] == "£3,500 p/w"
 
 
 def test_the_budget_shows_what_other_clubs_pay_of_your_loaned_out_players_wages(mezzala):

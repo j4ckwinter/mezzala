@@ -1,6 +1,6 @@
 from dataclasses import dataclass
-from datetime import date
 
+from mezzala.core.deals import describe_move
 from mezzala.core.feet import preferred_foot, weak_foot
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.nationality import nationality_label
@@ -40,10 +40,6 @@ def club_label(player: Player) -> str:
     return player.club_name
 
 
-def optional_day(day: date | None) -> str:
-    return day.isoformat() if day else "an unknown date"
-
-
 def renewal_news(offer: PendingDeal) -> str:
     club = offer.club_name or "His club"
     if offer.ends is None:
@@ -52,16 +48,9 @@ def renewal_news(offer: PendingDeal) -> str:
     return f"{club} have offered a new deal until {offer.ends.isoformat()}{wage}, not signed yet"
 
 
-def move_news(move: PendingDeal) -> str:
-    return (
-        f"a move to {move.club_name or 'another club'} from {optional_day(move.starts)} is lined up "
-        "(agreed, or an offer he has not answered: the save does not tell them apart)"
-    )
-
-
 def contract_news(player: Player) -> list[str]:
     offer = [renewal_news(player.renewal_offer)] if player.renewal_offer else []
-    return [*offer, *(move_news(move) for move in player.moves_lined_up)]
+    return [*offer, *(describe_move(move) for move in player.moves_lined_up)]
 
 
 def summarize(player: Player, view: View) -> PlayerSummary:
