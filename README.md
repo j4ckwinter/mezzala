@@ -19,7 +19,7 @@ so i made an mcp server that reads my save and does the scouting for me. i ask c
 | `compare_formations` | which formation your squad fits best, with the eleven for each |
 | `tactic_fit` | your squad in any shape you describe slot by slot with roles (`AML: inside forward`, `WBR: wing-back`), the best player for each slot by role, and the weakest slots |
 | `shortlist` | a realistic shortlist, one target per weak position, within your transfer budget and wage room |
-| `budget` | transfer budget, wage budget, bill and room, which month's finance record they're from, who's come or gone since that record, the wage room after those and your signed deals, the room if pending bids and offers go through, and what's left once this season's leavers go |
+| `budget` | what you can actually spend: the finance record's transfer budget and wage room less the fees and wages of everyone who's joined since and your signed deals, with each fee marked firm or estimated, what's left if pending bids and offers go through, and what's left once this season's leavers go |
 | `recruitment_plan` | one ranked list per weak position mixing free agents, pre-contracts and transfers, with a pick each within your budgets |
 | `wage_review` | your wage bill, who's overpaid, and who could go without weakening the squad |
 | `development_plan` | which youngsters are ready, who to loan out, and who to focus on |
@@ -105,7 +105,7 @@ on windows, the second line ends in `\mezzala.exe` instead of `/mezzala`. to sti
 
 - asking prices aren't in the save, so `bid_advice` estimates them from fm's value, his contract, squad status and the selling club's money. the save doesn't say who's transfer listed or not for sale either, so tell it when fm does.
 - wage demands are estimates: what he earns now plus a raise to move, or a share of what a free agent last earned. fm has the final say.
-- budgets come from fm's monthly finance record, so they lag a few weeks behind the game. `budget` says which record and what it's missing.
+- budgets start from fm's monthly finance record, which lags a few weeks behind the game. mezzala takes off the fees and wages of moves since then, but a fee it has to guess is fm's transfer value, so it's marked as an estimate.
 - it reads the shape of the first-team tactic you've saved, but not your roles or instructions. a shape that isn't one of the six built-in formations gets used as it is, and wing backs count as full backs. for roles, describe your tactic slot by slot to `tactic_fit`. fm only stores a tactic once you've set one up, so without one it uses 4-3-3. you can always tell claude your formation (4-3-3, 4-2-3-1, 4-4-2, 4-4-2 diamond, 3-5-2 or 3-4-3).
 - `compare_formations` ranks shapes by how well your players fit them, not by how the match engine rates them. it treats wingers and wide midfielders as the same position, and full backs and wing backs too, so 4-1-4-1 and 5-3-2 would tie with 4-3-3 and 3-5-2.
 - it sees everything, including hidden ca and pa, unless you switch fog of war on. even then it can't know which players your scouts have actually seen.

@@ -15,8 +15,10 @@ mezzala sees only what FM wrote at that save: budgets, transfers or squad change
 show until the manager saves again, so say so when an answer looks out of date. Each call checks the save file
 and stores a new snapshot when it has changed, so growth compares real snapshots once there are two or more.
 Money is in pounds and wages are weekly. Fees are FM's transfer values, because asking prices are not stored in
-the save. Budgets come from FM's monthly finance record (budget_as_of in every answer); budget lists the moves
-since that record that it misses. Current and potential ability (CA, PA) are FM's hidden 1-200 numbers.
+the save. Budgets start from FM's monthly finance record (budget_as_of in every answer); the transfer_budget and
+wage_headroom every answer gives already take off the fees and wages of moves since that record and of signed
+deals, and budget lists each one, marking fees that are estimates. Current and potential ability (CA, PA)
+are FM's hidden 1-200 numbers.
 
 Which tool for which question:
 - Who could I sign? find_players (filters, sorts, near misses when a search is too strict, loan_realistic for

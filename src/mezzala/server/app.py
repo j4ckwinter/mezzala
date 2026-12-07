@@ -6,7 +6,6 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from mezzala.core.bids import Listing
-from mezzala.core.budget import record_end, snapshot_at_record
 from mezzala.core.formations import Formation
 from mezzala.core.money import format_weekly_wage
 from mezzala.core.players import PastPlayers, RejectedPlayer, RejectionReason, Snapshot
@@ -272,9 +271,8 @@ def create_server(
         using the smallest share of the tighter budget wins."""
         current = read_current(career)
         shape, context = with_formation(current, formation)
-        budget = current.snapshot.budget
-        fees = optional_stored(transfer_budget) if transfer_budget is not None else budget.transfer_remaining
-        wages = optional_stored(weekly_wage_budget) if weekly_wage_budget is not None else budget.wage_headroom_weekly
+        fees = optional_stored(transfer_budget) if transfer_budget is not None else current.money.transfer_budget
+        wages = optional_stored(weekly_wage_budget) if weekly_wage_budget is not None else current.money.wage_room
         return ShortlistReport(context, shortlist(recruitable(current), shape, fees, wages, view))
 
     @server.tool(name="budget")
@@ -282,16 +280,14 @@ def create_server(
         """The club's money: transfer budget left, weekly wage budget, wage bill and room, and the same after the
         season's contracts end (the commonest end date among your contracts): who leaves, who has signed to join,
         and the wage bill and room that leaves. Every deal says its stage: signed (with the date it completes), fee
-        agreed, bid submitted, or a contract offered against other clubs' offers. Budgets come from FM's monthly
-        finance records, so the answer names the month they are from. It compares the squad with the snapshot
-        nearest that record to list who has joined or left since, and gives the wage room after those moves and
-        signed deals in or out, the room if the pending deals complete too, and what other clubs pay of your
-        loaned-out players' wages."""
+        agreed, bid submitted, or a contract offered against other clubs' offers. Budgets start from FM's monthly
+        finance record, which falls behind as soon as a fee is paid, so transfer_budget and wage_room take off the
+        fees and wages of everyone who joined since the record (found by comparing with the snapshot nearest it)
+        and of signed deals; the record's own figures and the figures if pending deals complete are shown too.
+        Each fee says whether it is a bid fee from the save or an estimate from FM's transfer value. It also gives
+        what other clubs pay of your loaned-out players' wages."""
         current = read_current(career)
-        snapshot = current.snapshot
-        day = snapshot_at_record(career.earlier_dates(current), snapshot.game_date, record_end(snapshot.budget))
-        at_record = None if day is None else career.baseline(current, day)
-        return BudgetReport(save_context(current), budget_picture(snapshot, at_record))
+        return BudgetReport(save_context(current), budget_picture(current.snapshot, current.at_record, current.money))
 
     @server.tool(name="recruitment_plan")
     def recruitment_plan_tool(
@@ -308,9 +304,8 @@ def create_server(
         season's contracts end."""
         current = read_current(career)
         shape, context = with_formation(current, formation)
-        budget = current.snapshot.budget
-        fees = optional_stored(transfer_budget) if transfer_budget is not None else budget.transfer_remaining
-        wages = optional_stored(weekly_wage_budget) if weekly_wage_budget is not None else budget.wage_headroom_weekly
+        fees = optional_stored(transfer_budget) if transfer_budget is not None else current.money.transfer_budget
+        wages = optional_stored(weekly_wage_budget) if weekly_wage_budget is not None else current.money.wage_room
         return RecruitmentPlanReport(context, recruitment_plan(recruitable(current), shape, fees, wages, view))
 
     @server.tool(name="wage_review")
@@ -500,7 +495,7 @@ def create_server(
         current = read_current(career)
         snapshot = current.snapshot
         target = target_player(snapshot, player, club)
-        fee_cap = optional_stored(max_fee) if max_fee is not None else snapshot.budget.transfer_remaining
+        fee_cap = optional_stored(max_fee) if max_fee is not None else current.money.transfer_budget
         limits = Limits(fee_cap, max_age, optional_stored(max_wage), within_reach, on_our_wages)
         result = find_replacements(recruitable(current), target.player, limits, limit, view, position)
         return ReplacementReport(save_context(current, target.notes), result)
@@ -520,7 +515,7 @@ def create_server(
         current = read_current(career)
         refuse_hidden_filters(view, {"min_ca": min_ca is not None, "min_ca_gain": min_ca_gain != RISER_MIN_CA_GAIN})
         floor, age_limit = riser_defaults(scope, current.snapshot, min_ca, max_age)
-        fee_cap = optional_stored(max_fee) if max_fee is not None else current.snapshot.budget.transfer_remaining
+        fee_cap = optional_stored(max_fee) if max_fee is not None else current.money.transfer_budget
         filters = RiserFilters(scope, min_ca_gain, floor, within_reach, age_limit, fee_cap, position)
         result = find_risers(recruitable(current), career.baseline(current, since), filters, limit, view)
         return RisersReport(save_context(current), result)

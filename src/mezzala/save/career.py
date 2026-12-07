@@ -7,6 +7,7 @@ from pathlib import Path
 
 import fmsave
 
+from mezzala.core.budget import MoneyNow, money_now, record_end, snapshot_at_record
 from mezzala.core.last_contracts import with_last_contracts
 from mezzala.core.players import PastPlayers, Snapshot
 from mezzala.save.reader import UnreadableSave
@@ -28,6 +29,8 @@ class Current:
     snapshot_count: int
     notes: list[str]
     written: FileStamp | None
+    at_record: Snapshot | None
+    money: MoneyNow
 
 
 def spread(dates: list[date], count: int) -> list[date]:
@@ -144,7 +147,11 @@ class Career:
             notes.append(fallback_note(error, latest))
         self._last_path = path
         earlier = [day for day in self._store.dates(career) if day < snapshot.game_date]
-        return Current(path, career, snapshot, len(earlier) + 1, notes, written)
+        record_day = snapshot_at_record(earlier, snapshot.game_date, record_end(snapshot.budget))
+        at_record = None if record_day is None else self._load(career, record_day)
+        return Current(
+            path, career, snapshot, len(earlier) + 1, notes, written, at_record, money_now(snapshot, at_record)
+        )
 
     def earlier_dates(self, current: Current) -> list[date]:
         with self._lock:

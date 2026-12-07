@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from mezzala.core.deals import describe_move, is_settled
+from mezzala.core.fees import Fee, arrival_fee, deal_fee
 from mezzala.core.players import Budget, Player, Snapshot, is_same_person
 from mezzala.core.squad import belongs_to_club, everyone_paid, leaving_date, owned_players, wage_paid_by_club
 
@@ -192,3 +193,60 @@ def room_after_deals(snapshot: Snapshot, since: SinceRecord | None, *, with_pend
     if not with_pending:
         return room
     return room - total(arrivals(snapshot, settled=False)) + total(departures(snapshot, settled=False))
+
+
+@dataclass(frozen=True)
+class FeeChange:
+    player: Player
+    fee: Fee
+    reason: str
+
+
+def fees_since_record(snapshot: Snapshot, at_record: Snapshot) -> list[FeeChange]:
+    before = at_record.by_uid()
+    found: list[FeeChange] = []
+    for change in since_record(snapshot, at_record).joined:
+        if change.player.on_loan:
+            continue
+        earlier = before.get(change.player.uid)
+        known = earlier if earlier is not None and is_same_person(earlier, change.player) else None
+        found.append(FeeChange(change.player, arrival_fee(known, snapshot.club_uid), "joined since the record"))
+    return found
+
+
+def incoming_fees(snapshot: Snapshot, *, settled: bool) -> list[FeeChange]:
+    return [
+        FeeChange(player, deal_fee(player, move), describe_move(move))
+        for player in snapshot.players
+        if not belongs_to_club(player, snapshot.club_uid)
+        for move in player.moves_lined_up
+        if move.club_uid == snapshot.club_uid and is_settled(move) == settled
+    ]
+
+
+def total_fees(changes: list[FeeChange]) -> int:
+    return sum(change.fee.amount for change in changes)
+
+
+@dataclass(frozen=True)
+class MoneyNow:
+    transfer_budget: int | None
+    wage_room: int | None
+    transfer_budget_if_pending_complete: int | None
+    wage_room_if_pending_complete: int | None
+
+
+def money_now(snapshot: Snapshot, at_record: Snapshot | None) -> MoneyNow:
+    since = None if at_record is None else since_record(snapshot, at_record)
+    remaining = snapshot.budget.transfer_remaining
+    spent = total_fees(incoming_fees(snapshot, settled=True))
+    if at_record is not None:
+        spent += total_fees(fees_since_record(snapshot, at_record))
+    transfer = None if remaining is None else remaining - spent
+    pending = total_fees(incoming_fees(snapshot, settled=False))
+    return MoneyNow(
+        transfer,
+        room_after_deals(snapshot, since, with_pending=False),
+        None if transfer is None else transfer - pending,
+        room_after_deals(snapshot, since, with_pending=True),
+    )

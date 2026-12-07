@@ -1,19 +1,28 @@
 from dataclasses import dataclass
 
 from mezzala.core.budget import (
+    FeeChange,
+    MoneyNow,
     SinceRecord,
     WageChange,
     arrivals,
     departures,
     describe_record,
+    fees_since_record,
+    incoming_fees,
     loan_contributions,
     record_end,
-    room_after_deals,
     since_record,
     wage_outlook,
 )
 from mezzala.core.money import format_money, format_weekly_wage
 from mezzala.core.players import Snapshot
+
+FEES_NOTE = (
+    "transfer_budget is the finance record's figure less the fees for players who joined since it and for signed "
+    "deals. A fee marked estimated is FM's transfer value, not the fee paid; the rest are bid fees from the save. "
+    "Sales since the record are not added back, because the board decides what share of a sale reaches the budget."
+)
 
 
 @dataclass(frozen=True)
@@ -25,12 +34,27 @@ class WageMove:
 
 
 @dataclass(frozen=True)
+class FeeMove:
+    name: str
+    fee: str
+    estimated: bool
+    reason: str
+
+
+@dataclass(frozen=True)
 class BudgetPicture:
     finance_month: str
     transfer_budget: str
+    transfer_budget_in_finance_record: str
+    transfer_budget_if_pending_deals_complete: str
+    fees_since_record: list[FeeMove]
+    fees_for_signed_deals: list[FeeMove]
+    fees_for_pending_deals: list[FeeMove]
     wage_budget: str
     wage_bill: str
     wage_room: str
+    wage_room_in_finance_record: str
+    wage_room_if_pending_deals_complete: str
     after: str | None
     leaving: list[WageMove]
     arriving: list[WageMove]
@@ -42,8 +66,6 @@ class BudgetPicture:
     moving_out: list[WageMove]
     pending_arrivals: list[WageMove]
     pending_departures: list[WageMove]
-    wage_room_after_signed_deals: str
-    wage_room_if_pending_deals_complete: str
     loaned_out_wages_paid_by_other_clubs: str
     notes: list[str]
 
@@ -53,6 +75,10 @@ def wage_move(change: WageChange) -> WageMove:
     return WageMove(
         player.name, player.club_name or "free agent", format_weekly_wage(change.weekly_wage), change.reason
     )
+
+
+def fee_move(change: FeeChange) -> FeeMove:
+    return FeeMove(change.player.name, format_money(change.fee.amount), change.fee.estimated, change.reason)
 
 
 def record_notes(snapshot: Snapshot, since: SinceRecord | None) -> list[str]:
@@ -68,16 +94,16 @@ def record_notes(snapshot: Snapshot, since: SinceRecord | None) -> list[str]:
         return []
     moves = len(since.joined) + len(since.left)
     return [
-        f"The budgets are out of date: {moves} players have joined or left since {describe_record(snapshot.budget)}. "
-        "wage_room_after_signed_deals allows for their wages, but the transfer budget does not include their fees."
+        f"{moves} players have joined or left since {describe_record(snapshot.budget)}. transfer_budget and "
+        "wage_room allow for their fees and wages; the figures in the finance record do not."
     ]
 
 
-def budget_picture(snapshot: Snapshot, at_record: Snapshot | None) -> BudgetPicture:
+def budget_picture(snapshot: Snapshot, at_record: Snapshot | None, money: MoneyNow) -> BudgetPicture:
     budget = snapshot.budget
     outlook = wage_outlook(snapshot)
     since = None if at_record is None else since_record(snapshot, at_record)
-    notes = record_notes(snapshot, since)
+    notes = [FEES_NOTE, *record_notes(snapshot, since)]
     if outlook is not None:
         notes.append(
             f"The wage room after {outlook.after.isoformat()} assumes the board keeps the wage budget at "
@@ -85,10 +111,17 @@ def budget_picture(snapshot: Snapshot, at_record: Snapshot | None) -> BudgetPict
         )
     return BudgetPicture(
         finance_month=f"{budget.month:%B %Y}" if budget.month else "unknown",
-        transfer_budget=format_money(budget.transfer_remaining),
+        transfer_budget=format_money(money.transfer_budget),
+        transfer_budget_in_finance_record=format_money(budget.transfer_remaining),
+        transfer_budget_if_pending_deals_complete=format_money(money.transfer_budget_if_pending_complete),
+        fees_since_record=[fee_move(change) for change in fees_since_record(snapshot, at_record)] if at_record else [],
+        fees_for_signed_deals=[fee_move(change) for change in incoming_fees(snapshot, settled=True)],
+        fees_for_pending_deals=[fee_move(change) for change in incoming_fees(snapshot, settled=False)],
         wage_budget=format_weekly_wage(budget.wage_budget_weekly),
         wage_bill=format_weekly_wage(budget.wage_payroll_weekly),
-        wage_room=format_weekly_wage(budget.wage_headroom_weekly),
+        wage_room=format_weekly_wage(money.wage_room),
+        wage_room_in_finance_record=format_weekly_wage(budget.wage_headroom_weekly),
+        wage_room_if_pending_deals_complete=format_weekly_wage(money.wage_room_if_pending_complete),
         after=outlook.after.isoformat() if outlook else None,
         leaving=[wage_move(change) for change in outlook.leaving] if outlook else [],
         arriving=[wage_move(change) for change in outlook.arriving] if outlook else [],
@@ -100,8 +133,6 @@ def budget_picture(snapshot: Snapshot, at_record: Snapshot | None) -> BudgetPict
         moving_out=[wage_move(change) for change in departures(snapshot, settled=True)],
         pending_arrivals=[wage_move(change) for change in arrivals(snapshot, settled=False)],
         pending_departures=[wage_move(change) for change in departures(snapshot, settled=False)],
-        wage_room_after_signed_deals=format_weekly_wage(room_after_deals(snapshot, since, with_pending=False)),
-        wage_room_if_pending_deals_complete=format_weekly_wage(room_after_deals(snapshot, since, with_pending=True)),
         loaned_out_wages_paid_by_other_clubs=format_weekly_wage(loan_contributions(snapshot)),
         notes=notes,
     )

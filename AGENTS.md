@@ -36,7 +36,7 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Nation names for FM's nation database ids. The save stores none, so `src/mezzala/data/nations.csv` names each id from the clubs the save lists for that nation | `src/mezzala/save/nations.py` |
 | Which save sections may fail to read without failing the snapshot | `src/mezzala/save/sections.py` |
 | Where FM27 keeps saves, and which one is used by default | `src/mezzala/save/saves.py` |
-| When a new snapshot is taken, how long to wait for a save FM is still writing, and which earlier snapshot a tool compares with | `src/mezzala/save/career.py` |
+| When a new snapshot is taken, how long to wait for a save FM is still writing, which earlier snapshot a tool compares with, and which snapshot stands for the finance record | `src/mezzala/save/career.py` |
 | How snapshots are stored | `src/mezzala/save/store.py` |
 | How the watchlist is stored | `src/mezzala/save/watchlist.py` |
 | How rejected players are stored | `src/mezzala/save/rejections.py` |
@@ -60,7 +60,8 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Derived numbers: comparisons with similar players, league level, which release clause applies | `src/mezzala/core/metrics.py` |
 | Which league a club is in, and how a league is named | `src/mezzala/core/leagues.py` |
 | Which deal stages are settled, and how each stage is described | `src/mezzala/core/deals.py` |
-| When the season's contracts end, who leaves and who joins by then, the wage bill and room that leaves; when a budget may be out of date, which finance record it comes from, who has joined or left since, and the wage room after those and signed deals, and after pending deals too | `src/mezzala/core/budget.py` |
+| When the season's contracts end, who leaves and who joins by then, the wage bill and room that leaves; when a budget may be out of date, which finance record it comes from, who has joined or left since, and the transfer budget and wage room after their fees and wages and signed deals, and after pending deals too | `src/mezzala/core/budget.py` |
+| What a move costs: a bid fee from the save, nothing for a free agent or a pre-contract, otherwise FM's value marked as an estimate | `src/mezzala/core/fees.py` |
 | Money units and formatting | `src/mezzala/core/money.py` |
 | What wage a player would ask of you: his wage now plus the raise a move takes (more to drop to a smaller club), a free agent's share of his last wage, never below the going rate for his ability at clubs like yours; and when his pay makes him likely unaffordable (above your top earner) | `src/mezzala/core/wages.py` |
 | A free agent's last contract: his wage and club at the latest earlier snapshot that had him at a club | `src/mezzala/core/last_contracts.py` |
