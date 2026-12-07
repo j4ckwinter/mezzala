@@ -279,6 +279,7 @@ def test_compact_returns_one_short_row_per_player_instead_of_the_full_entries(me
         "name": "Short", "age": 25, "club": "Club 2", "nationality": "Wales", "positions": "DC",
         "current_ability": 100, "potential_ability": 110, "value": "£500k",
         "expected_wage": "about £2,500 p/w (his £2,000 p/w now plus the raise a move takes)", "wage_warning": None,
+        "eligibility": None,
         "injury_proneness": 10, "major_injuries": 0, "willingness": "likely", "loan_terms": None,
     }]  # fmt: skip
 

@@ -45,7 +45,8 @@ Most players install the Claude Desktop extension, `mezzala.mcpb`, from the late
 | Who belongs to the club, who plays for it, what it pays them, depth, leaving dates, squad level, when a player is ageing | `src/mezzala/core/squad.py` |
 | Choosing a starting eleven and its cover (a second eleven) for a formation, and how well an eleven fits its places | `src/mezzala/core/lineup.py` |
 | Who is injured or banned on a given day, who is injury-prone, and which past injuries were major | `src/mezzala/core/availability.py` |
-| Nationality, and who needs no UK work permit | `src/mezzala/core/nationality.py` |
+| Nationality, who needs no UK work permit, and which nations are British or in the EU and EEA | `src/mezzala/core/nationality.py` |
+| Which players a club may not sign yet under FIFA's rule on minors (under 18, foreign, not already in the country, and outside the EU and EEA exception for 16 and 17-year-olds), and which of them recruitment answers still show because they turn 18 soon | `src/mezzala/core/eligibility.py` |
 | A player's preferred foot and weak foot | `src/mezzala/core/feet.py` |
 | FM roles: their key and preferable attributes, which foot suits them, and a player's role score | `src/mezzala/core/roles.py` |
 | FM slot codes (DCL, WBR, AMC...): the position and side each stands for; the slots of a saved tactic, and the role that stands in where the save names none mezzala knows | `src/mezzala/core/slots.py` |

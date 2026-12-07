@@ -19,6 +19,8 @@ the save. Budgets start from FM's monthly finance record (budget_as_of in every 
 wage_headroom every answer gives already take off the fees and wages of moves since that record and of signed
 deals, and budget lists each one, marking fees that are estimates. Current and potential ability (CA, PA)
 are FM's hidden 1-200 numbers.
+Recruitment answers leave out foreign under-18s the club cannot sign yet under FIFA's rule on minors, unless they
+turn 18 within about six months; those say when they can join (eligibility).
 
 Which tool for which question:
 - Who could I sign? find_players (filters, sorts, near misses when a search is too strict, loan_realistic for

@@ -3,6 +3,7 @@ from datetime import date
 from enum import StrEnum
 
 from mezzala.core.deals import describe_move
+from mezzala.core.eligibility import ineligibility_warning
 from mezzala.core.players import Player, Snapshot
 
 PRE_CONTRACT_MONTHS = 6
@@ -67,7 +68,8 @@ def route_warnings(player: Player, snapshot: Snapshot, route: Route) -> list[str
 
 
 def signing_warnings(player: Player, snapshot: Snapshot, route: Route) -> list[str]:
-    warnings = route_warnings(player, snapshot, route)
+    ineligible = ineligibility_warning(player, snapshot)
+    warnings = [*([ineligible] if ineligible else []), *route_warnings(player, snapshot, route)]
     offer = player.renewal_offer
     if offer is not None:
         until = f" until {offer.ends.isoformat()}" if offer.ends else ""

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
+from mezzala.core.eligibility import home_country, ineligibility_note
 from mezzala.core.leagues import League, leagues
 from mezzala.core.metrics import (
     PeerMedians,
@@ -91,6 +92,7 @@ class Measures:
     wage_guide: WageGuide
     pull: Pull
     squad_level: float
+    home_country: str | None
 
     def league_of(self, player: Player) -> League | None:
         return self.named_leagues.get(player.league_id) if player.league_id is not None else None
@@ -100,6 +102,9 @@ class Measures:
 
     def wage_ratio(self, player: Player) -> float | None:
         return self.wages.ratio_of(wage_for(player, self.snapshot), player)
+
+    def eligibility(self, player: Player) -> str | None:
+        return ineligibility_note(player, self.home_country, self.snapshot.game_date)
 
     def release_clause(self, player: Player) -> int | None:
         return release_clause_for(player, self.snapshot.club_nation_id, self.snapshot.game_date)
@@ -116,4 +121,5 @@ def measures_for(snapshot: Snapshot) -> Measures:
         wage_guide(snapshot),
         pull_of(snapshot, levels),
         squad_level(snapshot),
+        home_country(snapshot),
     )

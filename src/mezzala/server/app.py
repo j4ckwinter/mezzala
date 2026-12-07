@@ -6,6 +6,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from mezzala.core.bids import Listing
+from mezzala.core.eligibility import without_ineligible
 from mezzala.core.formations import Formation, saved_shape
 from mezzala.core.money import format_weekly_wage
 from mezzala.core.players import PastPlayers, RejectedPlayer, RejectionReason, Snapshot
@@ -133,7 +134,7 @@ def create_server(
         return [entry for entry in entries if entry not in joined], joined
 
     def recruitable(current: Current) -> Snapshot:
-        return without_rejected(current.snapshot, rejections.entries(current.career))
+        return without_ineligible(without_rejected(current.snapshot, rejections.entries(current.career)))
 
     def rejected_now(current: Current) -> RejectedList:
         entries, joined = live_rejections(current)

@@ -41,6 +41,7 @@ class FoundPlayer:
     role_score: float | None
     release_clause: str
     needs_no_work_permit: bool
+    eligibility: str | None
     injury_proneness: int | None
     major_injuries: int
     willingness: Willingness | None
@@ -59,6 +60,7 @@ class CompactPlayer:
     value: str
     expected_wage: str
     wage_warning: str | None
+    eligibility: str | None
     injury_proneness: int | None
     major_injuries: int
     willingness: str | None
@@ -166,6 +168,7 @@ def found(player: Player, search: PlayerSearch, measures: Measures, view: View) 
         role_score=role_fit(player, search),
         release_clause="none" if clause is None else format_money(clause),
         needs_no_work_permit=needs_no_work_permit(player),
+        eligibility=measures.eligibility(player),
         injury_proneness=injury_proneness(player, view),
         major_injuries=major_injuries(player),
         willingness=willingness(player, measures.pull),
@@ -178,8 +181,8 @@ def compact(player: Player, search: PlayerSearch, measures: Measures, view: View
     return CompactPlayer(
         summary.name, summary.age, summary.club, summary.nationality, summary.positions, summary.current_ability,
         summary.potential_ability, summary.value, describe_wage(measures.wage_guide.expected(player)),
-        measures.wage_guide.wage_warning(player), injury_proneness(player, view), major_injuries(player),
-        short_willingness(player, measures),
+        measures.wage_guide.wage_warning(player), measures.eligibility(player), injury_proneness(player, view),
+        major_injuries(player), short_willingness(player, measures),
         loan_terms(player, measures.squad_level).short() if search.loan_realistic else None,
     )  # fmt: skip
 
